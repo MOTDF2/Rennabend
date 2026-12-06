@@ -24,19 +24,23 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 | Key | Inhalt |
 |---|---|
 | `players` | `[{id, name, color, archived}]` – Fahrer mit Resultaten werden nur ausgeblendet, nie gelöscht |
-| `evenings` | `[{id, date 'YYYY-MM-DD', title, pids:[playerId], races:[{id, track, results:[{pid, pos|null, dnf, lap ms|null, pen Sek.}]}], fun:{pid:{counterId:n}}, dotd: pid|null}]` |
-| `settings` | `{points:[…], flPoint, flTop10, backupDays, counters:[{id, emoji, name}]}` – Defaults in `DEF_SETTINGS`, neue Felder immer mit Default |
+| `evenings` | `[{id, date 'YYYY-MM-DD', title, pids:[playerId], tracks:[Streckenname] (seit v2, Reihenfolge des Abends), races:[{id, track, results:[{pid, pos|null, dnf, pen Sek.}], awards:{dotd, overtakes, clean, fl, winner → pid} (seit v2)}], fun:{pid:{counterId:n}}, dotd: pid|null}]` |
+| `settings` | `{points:[…], backupDays, tracks:[…] (seit v2), counters:[{id, emoji, name}]}` – Defaults in `DEF_SETTINGS`, Bereinigung in `normSettings()`, neue Felder immer mit Default |
 | `lastBackup` | ISO-Datum der letzten Sicherung |
 
 ## Fachregeln
 - Platz = Endergebnis im Rennen (nach Strafen), 1–22 (Lobby kann KI enthalten). Eindeutig pro Rennen (kein Platz doppelt).
 - Fahrer ohne Platz und ohne DNF = in diesem Rennen nicht gefahren (zählt nirgends).
-- Punkte: `settings.points[pos-1]`, DNF = 0. Schnellste Runde = schnellste **erfasste** Zeit unter den Kollegen (DNF ausgeschlossen); +1 Punkt wenn `flPoint` und (bei `flTop10`) Platz ≤ 10. Punkte werden immer live berechnet → Änderungen am System wirken rückwirkend.
-- Sieg = Platz 1, Podest = Platz 1–3 (echte Rennposition, nicht «bester unter uns»).
+- Punkte: nur `settings.points[pos-1]`, DNF = 0. Kein Bonuspunkt. Punkte werden immer live berechnet → Änderungen am System wirken rückwirkend.
+- Titel pro Rennen (`AWARDS`, Reihenfolge: Fahrer des Tages, Meiste Überholmanöver, Sauberster Fahrer, Schnellste Runde, Rennsieger): je ein Fahrer oder leer, manuell gewählt, geben **keine** Punkte. `AWARDS`-ids nie umbenennen.
+- Sieg = Titel «Rennsieger», sonst Platz 1 (`raceWinner()`). Podest = echte Platz 1–3.
 - Abendsieger = meiste Punkte am Abend (Tiebreak Siege, dann bester Platz).
 - Strafsekunden werden nur gezählt (Statistik «Strafenkönig»), verändern den Platz nicht.
-- Spasszähler pro Abend und Fahrer; entfernte Zähler bleiben in den Daten, werden aber nicht mehr angezeigt.
-- Streckenliste `TRACKS` ist nur ein Vorschlag (Datalist); freie Eingabe möglich.
+- Spasszähler pro Abend und Fahrer; entfernte Zähler bleiben in den Daten, werden aber nicht mehr angezeigt. «Fahrer des Abends» (Abend) existiert zusätzlich zum Titel «Fahrer des Tages» (Rennen).
+- Strecken: Stammliste `settings.tracks` (Vorgabe `TRACKS`) unter Fahrer & Mehr, auf-/zuklappbar. Pro Abend `ev.tracks` in Reihenfolge (im Abend-Formular, ↑ und ✕). Beim neuen Rennen wird die erste noch nicht gefahrene Abend-Strecke vorgewählt; Auswahl = Abend-Strecken + übrige Stammliste. Umbenennen in der Stammliste ändert gefahrene Rennen nicht.
+
+## Bewusst entfernt (nicht wieder einbauen)
+- v2: Rundenzeit pro Fahrer im Rennformular, Streckenrekorde, +1 Punkt für schnellste Runde und «nur Top 10». Alte Daten mit `lap` werden beim Laden in `awards.fl` übernommen (`normEv`).
 
 ## Backup-Format
 `{app:'rennabend', version:1, exported, data:{players, evenings, settings}}`. Import prüft `app` und `version`, überspringt Abende ohne `id`/`date`/`races`, fragt vor dem Überschreiben. Export via `navigator.share({files})`, Rückfall Download; bei `NotAllowedError` Sheet «Sicherung» mit zweitem Tipp. Erinnerung auf der Startseite nach `backupDays` (14) Tagen.
@@ -45,6 +49,7 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 Rezept aus dem Skill app-handy-offline (Anhang A): fixe Kopf-/Fusszeile, Höhen per JS gemessen, Seite scrollt, Sheets auf `visualViewport`. `status-bar-style` = `default`.
 
 ## Offene Punkte / Ideen
+- Klären: «Fahrer des Abends» behalten oder zugunsten «Fahrer des Tages» entfernen?
 - Qualifying/Pole-Position erfassen
 - Teams/Autos
 - CSV-Export

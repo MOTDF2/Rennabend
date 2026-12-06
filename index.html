@@ -66,7 +66,6 @@ table.st{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .res span{display:inline-flex;align-items:center;gap:6px;font-size:14px}
 .racecard{display:block;width:100%;text-align:left;border:0}
 .racetitle{font-weight:700}
-.fl{margin-top:6px;font-size:13px;color:#d6a8ff}
 .funrow{padding:10px 0;border-top:1px solid var(--line)}
 .funrow:first-child{border-top:0;padding-top:0}
 .counters{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:8px}
@@ -95,6 +94,14 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .rgrid .inp{padding:10px}
 .rgrid small{display:block;margin-bottom:4px;font-size:12px;color:var(--muted)}
+.awrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.awrow:first-child{border-top:0;padding-top:0}
+.awrow span{flex:1;min-width:0}
+.awrow select{flex:1.2;min-width:0;padding:10px}
+.aw{margin-top:8px;font-size:13px;color:var(--muted);line-height:1.6}
+.aw b{color:var(--text);font-weight:600}
+.tnum{width:24px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.done{color:var(--ok)}
 .dnfbtn{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:none;font-size:13px;color:var(--muted)}
 .dnfbtn.on{background:#5c1f1b;border-color:#a33;color:#ffb4ab;font-weight:700}
 .swatches{display:flex;flex-wrap:wrap;gap:10px}
@@ -103,11 +110,6 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .li{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
 .li:first-child{border-top:0;padding-top:2px}
 .li .act{padding:6px 12px;border:0;border-radius:8px;background:var(--surface2);font-size:14px}
-.switch{display:flex;align-items:center;gap:12px;padding:10px 0}
-.switch input{width:46px;height:28px;flex:none;-webkit-appearance:none;appearance:none;position:relative;border-radius:999px;background:var(--surface2);transition:background .2s}
-.switch input::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
-.switch input:checked{background:var(--ok)}
-.switch input:checked::after{left:21px}
 .h2h td,.h2h th{text-align:center}
 .h2h td.n{text-align:left}
 .h2h .w{color:var(--ok);font-weight:700}.h2h .l{color:#ff8a80}
@@ -116,9 +118,6 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .fact{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 .fact:first-child{border-top:0;padding-top:0}
 .fact .v{text-align:right;font-weight:700}
-.trk{padding:10px 0;border-top:1px solid var(--line)}
-.trk:first-child{border-top:0;padding-top:0}
-.trk .others{margin-top:4px;font-size:12px;color:var(--muted)}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(var(--tabbar-h,70px) + 84px);z-index:90;padding:12px 16px;border-radius:12px;background:#E9E9EC;color:#111;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s}
 .toast.show{opacity:1}
 .hiddenfile{position:absolute;top:0;left:0;width:1px;height:1px;opacity:0}
@@ -169,6 +168,9 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
     <input class="inp" type="text" id="evf-name" placeholder="z. B. Saisonfinale bei Marco" autocomplete="off">
     <label class="f">Wer fährt mit?</label>
     <div id="evf-players"></div>
+    <label class="f">Strecken des Abends (Reihenfolge)</label>
+    <div class="card" id="evf-tracks"></div>
+    <select class="inp" id="evf-addtrack"></select>
     <div style="margin-top:24px"><button class="btn danger" id="evf-del" data-act="del-ev">Abend löschen</button></div>
   </div>
 </div>
@@ -182,10 +184,11 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
   </div>
   <div class="sheet-body">
     <label class="f" for="race-track">Strecke</label>
-    <input class="inp" type="text" id="race-track" list="tracklist" placeholder="z. B. Monza" autocomplete="off">
-    <datalist id="tracklist"></datalist>
-    <p class="muted small" style="margin:12px 2px 10px">Platz = Endergebnis im Rennen (nach Strafen). Wer leer bleibt, ist dieses Rennen nicht gefahren. Rundenzeit z. B. <b>1:23.456</b>.</p>
+    <select class="inp" id="race-track"></select>
+    <p class="muted small" style="margin:12px 2px 10px">Platz = Endergebnis im Rennen (nach Strafen). Wer leer bleibt, ist dieses Rennen nicht gefahren.</p>
     <div id="race-rows"></div>
+    <h2>Titel</h2>
+    <div class="card" id="race-awards"></div>
     <div style="margin-top:20px"><button class="btn danger" id="race-del" data-act="del-race">Rennen löschen</button></div>
   </div>
 </div>
@@ -248,18 +251,27 @@ const Storage = {
 
 /* ---------- Konstanten ---------- */
 const APP = 'rennabend';
+const TRACKS = ['Abu Dhabi','Austin','Baku','Bahrain','Barcelona','Budapest (Hungaroring)','Imola','Interlagos','Jeddah','Las Vegas','Lusail (Katar)','Melbourne','Mexiko-Stadt','Miami','Monaco','Montreal','Monza','Shanghai','Silverstone','Singapur','Spa-Francorchamps','Spielberg','Suzuka','Zandvoort'];
 const DEF_SETTINGS = {
   points: [25,18,15,12,10,8,6,4,2,1],
-  flPoint: true, flTop10: true, backupDays: 14,
+  backupDays: 14,
+  tracks: TRACKS.slice(),
   counters: [ {id:'drinks', emoji:'🍺', name:'Getränke'}, {id:'crash', emoji:'💥', name:'Crashes'}, {id:'rage', emoji:'🤬', name:'Wutausbrüche'} ]
 };
+/* Titel pro Rennen – ids werden in Daten gespeichert, nie umbenennen */
+const AWARDS = [
+  {id:'dotd', emoji:'⭐', name:'Fahrer des Tages'},
+  {id:'overtakes', emoji:'🔀', name:'Meiste Überholmanöver'},
+  {id:'clean', emoji:'😇', name:'Sauberster Fahrer'},
+  {id:'fl', emoji:'⏱', name:'Schnellste Runde'},
+  {id:'winner', emoji:'🏁', name:'Rennsieger'}
+];
 const COLORS = ['#FF3B30','#0A84FF','#FF9F0A','#30D158','#BF5AF2','#64D2FF','#FFD60A','#FF6FB5','#AC8E68','#A1A6B0','#5E5CE6','#00C7BE'];
-const TRACKS = ['Abu Dhabi','Austin','Baku','Bahrain','Barcelona','Budapest (Hungaroring)','Imola','Interlagos','Jeddah','Las Vegas','Lusail (Katar)','Melbourne','Mexiko-Stadt','Miami','Monaco','Montreal','Monza','Shanghai','Silverstone','Singapur','Spa-Francorchamps','Spielberg','Suzuka','Zandvoort'];
 const MAX_POS = 22;
 
 /* ---------- Zustand ---------- */
 let players = [], evenings = [], settings = {}, lastBackup = null;
-const state = { tab:'abende', season:'all', evId:null, raceId:null, raceDnf:{}, plId:null, plColor:null, evfPids:[], evfId:null };
+const state = { tab:'abende', season:'all', evId:null, raceId:null, raceDnf:{}, plId:null, plColor:null, evfPids:[], evfTracks:[], evfId:null };
 
 /* ---------- Helfer ---------- */
 const $ = id => document.getElementById(id);
@@ -271,58 +283,50 @@ function fmtDate(iso, long){ const d = new Date(iso + 'T12:00:00'); if (isNaN(d)
 const num = n => Number(n).toLocaleString('de-CH');
 function pById(id){ return players.find(p => p.id === id) || {id, name:'?', color:'#888'}; }
 function pName(id){ const p = pById(id); return `<span class="dot" style="background:${esc(p.color)}"></span>${esc(p.name)}`; }
-function parseLap(s){
-  s = String(s || '').trim().replace(/\s/g, '');
-  if (!s) return null;
-  let m = 0, sec, frac = '0';
-  let mm;
-  if ((mm = s.match(/^(\d+):(\d{1,2})(?:[.,:](\d{1,3}))?$/))) { m = +mm[1]; sec = +mm[2]; frac = mm[3] || '0'; if (sec > 59) return NaN; }
-  else if ((mm = s.match(/^(\d+)\.(\d{1,2})\.(\d{1,3})$/))) { m = +mm[1]; sec = +mm[2]; frac = mm[3]; if (sec > 59) return NaN; }
-  else if ((mm = s.match(/^(\d+)(?:[.,](\d{1,3}))?$/))) { sec = +mm[1]; frac = mm[2] || '0'; }
-  else return NaN;
-  const ms = Math.round(parseFloat('0.' + frac) * 1000);
-  const total = (m * 60 + sec) * 1000 + ms;
-  return total > 0 ? total : NaN;
-}
-function fmtLap(ms){ if (ms == null) return ''; const m = Math.floor(ms / 60000); const s = (ms % 60000) / 1000;
-  return m ? m + ':' + s.toFixed(3).padStart(6, '0') : s.toFixed(3); }
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
-function normEv(ev){ const e = Object.assign({id:uid(), date:todayISO(), title:'', pids:[], races:[], fun:{}, dotd:null}, ev);
-  e.races = (e.races || []).map(r => Object.assign({id:uid(), track:'', results:[]}, r)); return e; }
+function normEv(ev){ const e = Object.assign({id:uid(), date:todayISO(), title:'', pids:[], tracks:[], races:[], fun:{}, dotd:null}, ev);
+  if (!Array.isArray(e.tracks)) e.tracks = [];
+  e.races = (e.races || []).map(r => { const x = Object.assign({id:uid(), track:'', results:[], awards:{}}, r);
+    x.awards = Object.assign({}, x.awards || {});
+    // v1-Daten: schnellste Runde aus erfasster Rundenzeit übernehmen
+    if (!x.awards.fl) { let best = null; x.results.forEach(q => { if (q.lap && !q.dnf && (!best || q.lap < best.lap)) best = q; }); if (best) x.awards.fl = best.pid; }
+    return x; });
+  return e; }
+function normSettings(s){ const o = Object.assign({}, DEF_SETTINGS, s || {});
+  delete o.flPoint; delete o.flTop10;   // seit v2 entfernt
+  if (!Array.isArray(o.tracks)) o.tracks = TRACKS.slice();
+  if (!Array.isArray(o.points)) o.points = DEF_SETTINGS.points.slice();
+  if (!Array.isArray(o.counters)) o.counters = DEF_SETTINGS.counters.slice();
+  return o; }
 function sortedEvs(list){ return list.slice().sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); }
 
 /* ---------- Punkte & Auswertung ---------- */
-function raceFL(race){ let best = null;
-  race.results.forEach(r => { if (r.lap && !r.dnf && (best === null || r.lap < best.lap)) best = r; });
-  return best ? best.pid : null; }
-function resPoints(r, race, fl){
-  if (r.dnf || !r.pos) return 0;
-  let p = Number(settings.points[r.pos - 1]) || 0;
-  if (fl === undefined) fl = raceFL(race);
-  if (settings.flPoint && fl === r.pid && (!settings.flTop10 || r.pos <= 10)) p += 1;
-  return p;
-}
+/* Rennsieger = Titel «Rennsieger», sonst wer Platz 1 hat */
+function raceWinner(race){ if (race.awards && race.awards.winner) return race.awards.winner;
+  const p1 = race.results.find(r => r.pos === 1 && !r.dnf); return p1 ? p1.pid : null; }
+function resPoints(r){ return (r.dnf || !r.pos) ? 0 : (Number(settings.points[r.pos - 1]) || 0); }
 const ran = r => !!(r.pos || r.dnf);
 function evPids(ev){ const s = new Set(ev.pids); ev.races.forEach(r => r.results.forEach(x => s.add(x.pid))); return [...s]; }
 function eveningStandings(ev){
   const m = {}; evPids(ev).forEach(pid => m[pid] = {pid, pts:0, wins:0, races:0, best:99});
-  ev.races.forEach(race => { const fl = raceFL(race);
-    race.results.forEach(r => { if (!ran(r)) return; const s = m[r.pid]; s.races++; s.pts += resPoints(r, race, fl);
-      if (r.pos === 1) s.wins++; if (r.pos && r.pos < s.best) s.best = r.pos; }); });
+  ev.races.forEach(race => { const w = raceWinner(race); if (w && m[w]) m[w].wins++;
+    race.results.forEach(r => { if (!ran(r)) return; const s = m[r.pid]; s.races++; s.pts += resPoints(r);
+      if (r.pos && r.pos < s.best) s.best = r.pos; }); });
   return Object.values(m).sort((a,b) => b.pts - a.pts || b.wins - a.wins || a.best - b.best);
 }
 function eveningWinner(ev){ const st = eveningStandings(ev); return st[0] && st[0].pts > 0 ? st[0] : null; }
 function filteredEvs(){ return state.season === 'all' ? evenings : evenings.filter(e => e.date.startsWith(state.season)); }
 function aggregate(evs){
   const m = {};
-  const get = pid => m[pid] || (m[pid] = {pid, races:0, pts:0, wins:0, pod:0, fl:0, dnf:0, posSum:0, posN:0, best:null, pen:0, evWins:0, evs:0, dotd:0, fun:{}});
+  const get = pid => m[pid] || (m[pid] = {pid, races:0, pts:0, wins:0, pod:0, dnf:0, posSum:0, posN:0, best:null, pen:0, evWins:0, evs:0, dotd:0, aw:{}, fun:{}});
   sortedEvs(evs).forEach(ev => {
     evPids(ev).forEach(pid => get(pid).evs++);
-    ev.races.forEach(race => { const fl = raceFL(race);
+    ev.races.forEach(race => {
       race.results.forEach(r => { if (!ran(r)) return; const s = get(r.pid);
-        s.races++; s.pts += resPoints(r, race, fl); s.pen += Number(r.pen) || 0;
-        if (r.dnf) s.dnf++; else { s.posSum += r.pos; s.posN++; if (r.pos === 1) s.wins++; if (r.pos <= 3) s.pod++; if (s.best === null || r.pos < s.best) s.best = r.pos; }
-        if (fl === r.pid) s.fl++; }); });
+        s.races++; s.pts += resPoints(r); s.pen += Number(r.pen) || 0;
+        if (r.dnf) s.dnf++; else { s.posSum += r.pos; s.posN++; if (r.pos <= 3) s.pod++; if (s.best === null || r.pos < s.best) s.best = r.pos; } });
+      const w = raceWinner(race); if (w) get(w).wins++;
+      AWARDS.forEach(a => { const pid = race.awards[a.id]; if (pid) { const s = get(pid); s.aw[a.id] = (s.aw[a.id] || 0) + 1; } }); });
     const w = eveningWinner(ev); if (w) get(w.pid).evWins++;
     if (ev.dotd) get(ev.dotd).dotd++;
     Object.entries(ev.fun || {}).forEach(([pid, c]) => { const s = get(pid); Object.entries(c).forEach(([k, v]) => s.fun[k] = (s.fun[k] || 0) + (Number(v) || 0)); });
@@ -364,7 +368,7 @@ function doImport(file){
     const ev = Array.isArray(d.evenings) ? d.evenings.filter(e => { const ok = e && e.id && e.date && Array.isArray(e.races); if (!ok) skipped++; return ok; }) : [];
     const msg = `Sicherung vom ${obj.exported ? fmtDate(obj.exported.slice(0,10)) : '?'} laden?\n${pl.length} Fahrer, ${ev.length} Abende${skipped ? `, ${skipped} fehlerhafte übersprungen` : ''}.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt.`;
     if (!confirm(msg)) return;
-    players = pl; evenings = ev.map(normEv); settings = Object.assign({}, DEF_SETTINGS, d.settings || {});
+    players = pl; evenings = ev.map(normEv); settings = normSettings(d.settings);
     await save('players', 'evenings', 'settings'); renderAll(); toast('Sicherung geladen');
   };
   rd.readAsText(file);
@@ -411,11 +415,11 @@ function renderWertung(){
   const el = $('tab-wertung'); const evs = filteredEvs(); const st = aggregate(evs).filter(s => s.races || s.evs);
   if (!st.length) { el.innerHTML = seasonChips() + `<div class="empty"><b>Noch keine Resultate</b>Sobald Rennen erfasst sind, erscheint hier die Fahrerwertung.</div>`; return; }
   const rows = st.map((s, i) => `<tr><td class="n">${posBadge(i + 1)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td>
-    <td>${s.wins}</td><td>${s.pod}</td><td>${s.fl}</td><td>${s.posN ? (s.posSum / s.posN).toFixed(1).replace('.', ',') : '–'}</td><td>${s.dnf}</td><td>${s.evWins}</td><td>${s.races}</td></tr>`).join('');
+    <td>${s.wins}</td><td>${s.pod}</td><td>${s.aw.fl || 0}</td><td>${s.posN ? (s.posSum / s.posN).toFixed(1).replace('.', ',') : '–'}</td><td>${s.dnf}</td><td>${s.evWins}</td><td>${s.races}</td></tr>`).join('');
   const evList = sortedEvs(evs).reverse().map(ev => { const w = eveningWinner(ev);
     return `<div class="fact"><span>${esc(fmtDate(ev.date))}</span><span class="v">${w ? pName(w.pid) + ' · ' + w.pts : '–'}</span></div>`; }).join('');
   el.innerHTML = seasonChips() + `<div class="card"><div class="tablewrap"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Podest</th><th>SR</th><th>Ø Pl.</th><th>DNF</th><th>🏆</th><th>Rennen</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="muted small" style="margin:10px 0 0">SR = schnellste Runde · 🏆 = Abendsiege · Ø Pl. ohne Ausfälle</p></div>
+    <p class="muted small" style="margin:10px 0 0">Siege = Titel «Rennsieger» (sonst Platz 1) · SR = schnellste Runde · 🏆 = Abendsiege · Ø Pl. ohne Ausfälle</p></div>
     <h2>Abendsieger</h2><div class="card">${evList}</div>`;
 }
 
@@ -456,10 +460,8 @@ function h2hTable(evs, pids){
 function trackData(evs){
   const t = {};
   sortedEvs(evs).forEach(ev => ev.races.forEach(race => { const name = (race.track || '').trim() || 'Ohne Strecke';
-    const d = t[name] || (t[name] = {name, races:0, wins:{}, best:null, pb:{}}); d.races++;
-    race.results.forEach(r => { if (r.pos === 1 && !r.dnf) d.wins[r.pid] = (d.wins[r.pid] || 0) + 1;
-      if (r.lap) { if (!d.best || r.lap < d.best.lap) d.best = {lap:r.lap, pid:r.pid, date:ev.date};
-        if (!d.pb[r.pid] || r.lap < d.pb[r.pid]) d.pb[r.pid] = r.lap; } }); }));
+    const d = t[name] || (t[name] = {name, races:0, wins:{}}); d.races++;
+    const w = raceWinner(race); if (w) d.wins[w] = (d.wins[w] || 0) + 1; }));
   return Object.values(t);
 }
 function facts(evs, st){
@@ -467,15 +469,15 @@ function facts(evs, st){
   const by = (k, lbl, fmt) => { const s = st.filter(x => x[k] > 0).sort((a,b) => b[k] - a[k])[0]; if (s) out.push([lbl, pName(s.pid) + ' · ' + (fmt ? fmt(s[k]) : s[k])]); };
   // Siegesserie
   const streak = {}, cur = {};
-  sortedEvs(evs).forEach(ev => ev.races.forEach(race => race.results.forEach(r => { if (!ran(r)) return;
-    cur[r.pid] = (r.pos === 1 && !r.dnf) ? (cur[r.pid] || 0) + 1 : 0; streak[r.pid] = Math.max(streak[r.pid] || 0, cur[r.pid]); })));
+  sortedEvs(evs).forEach(ev => ev.races.forEach(race => { const w = raceWinner(race);
+    const pids = new Set(race.results.filter(ran).map(r => r.pid)); if (w) pids.add(w);
+    pids.forEach(pid => { cur[pid] = pid === w ? (cur[pid] || 0) + 1 : 0; streak[pid] = Math.max(streak[pid] || 0, cur[pid]); }); }));
   const sb = Object.entries(streak).sort((a,b) => b[1] - a[1])[0];
   if (sb && sb[1] > 1) out.push(['Längste Siegesserie', pName(sb[0]) + ' · ' + sb[1] + ' Rennen']);
   // Bester Abend
   let bestEv = null; evs.forEach(ev => { const w = eveningWinner(ev); if (w && (!bestEv || w.pts > bestEv.pts)) bestEv = {pid:w.pid, pts:w.pts, date:ev.date}; });
   if (bestEv) out.push(['Meiste Punkte an einem Abend', pName(bestEv.pid) + ' · ' + bestEv.pts]);
   by('wins', 'Meiste Siege');
-  by('fl', 'Meiste schnellste Runden');
   by('dnf', 'Bruchpilot (meiste Ausfälle)');
   by('pen', 'Strafenkönig', v => num(v) + ' s');
   const best = st.filter(s => s.posN >= 3).sort((a,b) => a.posSum / a.posN - b.posSum / b.posN)[0];
@@ -487,10 +489,9 @@ function renderStats(){
   if (!st.length) { el.innerHTML = seasonChips() + `<div class="empty"><b>Noch keine Statistik</b>Erfasse zuerst ein paar Rennen.</div>`; return; }
   const pids = st.map(s => s.pid);
   const tracks = trackData(evs);
-  const recs = tracks.filter(t => t.best).sort((a,b) => a.name.localeCompare(b.name, 'de')).map(t => {
-    const others = Object.entries(t.pb).filter(([p]) => p !== t.best.pid).sort((a,b) => a[1] - b[1]).map(([p, l]) => `${esc(pById(p).name)} ${fmtLap(l)}`).join(' · ');
-    return `<div class="trk"><div class="row"><b class="grow">${esc(t.name)}</b><b>${fmtLap(t.best.lap)}</b></div>
-      <div class="small">${pName(t.best.pid)} <span class="muted">· ${esc(fmtDate(t.best.date))}</span></div>${others ? `<div class="others">${others}</div>` : ''}</div>`; }).join('');
+  const agg0 = aggregate(evs);
+  const titles = AWARDS.map(a => { const s = agg0.filter(x => x.aw[a.id] > 0).sort((p, q) => q.aw[a.id] - p.aw[a.id]);
+    return `<div class="fact"><span>${a.emoji} ${esc(a.name)}</span><span class="v small">${s.length ? s.map(x => `${esc(pById(x.pid).name)} ${x.aw[a.id]}`).join(' · ') : '<span class="muted">–</span>'}</span></div>`; }).join('');
   const trackList = tracks.sort((a,b) => b.races - a.races || a.name.localeCompare(b.name, 'de')).map(t => {
     const top = Object.entries(t.wins).sort((a,b) => b[1] - a[1])[0];
     return `<div class="fact"><span>${esc(t.name)} <span class="muted small">· ${t.races}×</span></span><span class="v">${top ? pName(top[0]) + ' ' + top[1] + ' Sieg' + (top[1] > 1 ? 'e' : '') : '<span class="muted">–</span>'}</span></div>`; }).join('');
@@ -504,7 +505,7 @@ function renderStats(){
     `<h2>Punkteverlauf</h2><div class="card">${chartSvg(evs, st)}</div>
      <h2>Rekorde</h2><div class="card">${fx.length ? fx.map(f => `<div class="fact"><span>${f[0]}</span><span class="v">${f[1]}</span></div>`).join('') : '<p class="muted small">Noch zu wenig Daten.</p>'}</div>
      <h2>Duelle (Head-to-Head)</h2><div class="card">${h2hTable(evs, pids)}</div>
-     <h2>Streckenrekorde (schnellste Runde)</h2><div class="card">${recs || '<p class="muted small">Noch keine Rundenzeiten erfasst.</p>'}</div>
+     <h2>Titel</h2><div class="card">${titles}</div>
      <h2>Strecken</h2><div class="card">${trackList}</div>
      <h2>Spasswertung</h2><div class="card">${fun || ''}${dotd.length ? `<div class="fact"><span>⭐ Fahrer des Abends</span><span class="v small">${dotd.map(x => `${esc(pById(x.pid).name)} ${x.dotd}`).join(' · ')}</span></div>` : ''}${!fun && !dotd.length ? '<p class="muted small">Noch nichts gezählt. Zähler findest du im jeweiligen Abend.</p>' : ''}</div>`;
 }
@@ -523,11 +524,12 @@ function renderMehr(){
     <h2>Punktesystem</h2><div class="card">
       <label class="f" for="set-points" style="margin-top:0">Punkte für Platz 1, 2, 3 … (mit Komma getrennt)</label>
       <input class="inp" type="text" id="set-points" inputmode="numeric" value="${esc(settings.points.join(', '))}">
-      <label class="switch"><input type="checkbox" id="set-fl" ${settings.flPoint ? 'checked' : ''}><span class="grow">+1 Punkt für die schnellste Runde<br><span class="muted small">die schnellste erfasste Zeit unter euch</span></span></label>
-      <label class="switch"><input type="checkbox" id="set-fl10" ${settings.flTop10 ? 'checked' : ''}><span class="grow">Nur wenn in den Top 10 im Ziel</span></label>
-      <button class="btn sec" data-act="save-points">Punkte übernehmen</button>
-      <button class="btn sec" data-act="reset-points">Offizielles F1-System</button>
+      <div style="margin-top:12px"><button class="btn sec" data-act="save-points">Punkte übernehmen</button>
+      <button class="btn sec" data-act="reset-points">Offizielles F1-System</button></div>
       <p class="muted small" style="margin:10px 0 0">Änderungen gelten rückwirkend für alle Abende.</p></div>
+    <h2>Strecken</h2><details class="card" ${state.tracksOpen ? 'open' : ''} id="tracks-box"><summary style="cursor:pointer;font-weight:600">${settings.tracks.length} Strecken anzeigen / bearbeiten</summary><div style="margin-top:10px">${settings.tracks.map((t, i) => `<div class="li"><input class="inp grow" type="text" value="${esc(t)}" data-ti="${i}" autocomplete="off"><button class="act" data-act="del-track" data-i="${i}" aria-label="${esc(t)} entfernen">✕</button></div>`).join('') || '<p class="muted small">Keine Strecken.</p>'}
+      <div class="row" style="margin-top:10px"><input class="inp grow" type="text" id="new-track" placeholder="Neue Strecke" autocomplete="off"><button class="act" style="padding:12px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700" data-act="add-track">＋</button></div>
+      <p class="muted small" style="margin:10px 0 0">Diese Strecken stehen beim Abend und beim Rennen zur Auswahl. Umbenennen ändert bereits gefahrene Rennen nicht.</p></div></details>
     <h2>Spasszähler</h2><div class="card"><div id="counter-list">${settings.counters.map((c, i) => `<div class="li"><input class="inp" style="width:64px;text-align:center" type="text" value="${esc(c.emoji)}" data-ci="${i}" data-cf="emoji" maxlength="4">
       <input class="inp grow" type="text" value="${esc(c.name)}" data-ci="${i}" data-cf="name"><button class="act" data-act="del-counter" data-i="${i}">✕</button></div>`).join('')}</div>
       <div style="margin-top:10px"><button class="btn sec" data-act="add-counter">＋ Zähler hinzufügen</button></div>
@@ -561,12 +563,15 @@ function renderEvening(){
   const st = eveningStandings(ev);
   const stand = ev.races.length ? `<div class="card"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Rennen</th></tr></thead><tbody>${
     st.map((s, i) => `<tr><td class="n">${posBadge(i + 1)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td><td>${s.wins}</td><td>${s.races}</td></tr>`).join('')}</tbody></table></div>` : '';
-  const races = ev.races.map((race, i) => { const fl = raceFL(race);
+  const races = ev.races.map((race, i) => {
     const rs = race.results.filter(ran).sort((a,b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos));
-    const flr = race.results.find(r => r.pid === fl);
+    const aw = AWARDS.filter(a => race.awards[a.id]).map(a => `${a.emoji} ${esc(a.name)}: <b>${esc(pById(race.awards[a.id]).name)}</b>`).join('<br>');
     return `<button class="card racecard" data-act="open-race" data-id="${race.id}"><div class="row"><span class="racetitle grow">Rennen ${i + 1}${race.track ? ' · ' + esc(race.track) : ''}</span><span class="muted small">Bearbeiten ›</span></div>
-      <div class="res">${rs.map(r => `<span>${posBadge(r.pos, r.dnf)} ${esc(pById(r.pid).name)} <span class="muted small">${resPoints(r, race, fl)}</span></span>`).join('') || '<span class="muted small">keine Resultate</span>'}</div>
-      ${flr ? `<div class="fl">⏱ Schnellste Runde: ${esc(pById(fl).name)} · ${fmtLap(flr.lap)}</div>` : ''}</button>`; }).join('');
+      <div class="res">${rs.map(r => `<span>${posBadge(r.pos, r.dnf)} ${esc(pById(r.pid).name)} <span class="muted small">${resPoints(r)}</span></span>`).join('') || '<span class="muted small">keine Resultate</span>'}</div>
+      ${aw ? `<div class="aw">${aw}</div>` : ''}</button>`; }).join('');
+  const raced = ev.races.map(r => r.track);
+  const plan = ev.tracks.map((t, i) => { const k = raced.indexOf(t); if (k >= 0) raced[k] = null;
+    return `<div class="fact"><span><span class="tnum">${i + 1}.</span> ${esc(t)}</span><span class="v ${k >= 0 ? 'done' : 'muted'}">${k >= 0 ? '✓ gefahren' : 'offen'}</span></div>`; }).join('');
   const pids = evPids(ev);
   const fun = pids.map(pid => `<div class="funrow"><div class="row"><b class="grow">${pName(pid)}</b>
       <button class="star ${ev.dotd === pid ? 'on' : ''}" data-act="dotd" data-pid="${pid}">⭐ Fahrer des Abends</button></div>
@@ -576,6 +581,8 @@ function renderEvening(){
         <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="1" aria-label="${esc(c.name)} mehr">+</button></span>`).join('')}</div></div>`).join('');
   $('ev-body').innerHTML = `${ev.title ? `<p style="margin:0 0 12px;font-weight:700">${esc(ev.title)}</p>` : ''}
     <button class="btn" data-act="new-race">＋ Rennen erfassen</button>
+    <h2>Strecken des Abends</h2><div class="card">${plan || '<p class="muted small" style="margin:0">Noch keine Strecken festgelegt.</p>'}
+      <div style="margin-top:10px"><button class="btn sec" data-act="edit-ev">Strecken bearbeiten</button></div></div>
     ${ev.races.length ? `<h2>Abendwertung</h2>${stand}<h2>Rennen</h2>${races}` : '<div class="empty">Noch kein Rennen an diesem Abend.</div>'}
     <h2>Spass &amp; Fahrer des Abends</h2><div class="card">${fun || '<p class="muted small">Keine Fahrer.</p>'}</div>`;
 }
@@ -589,9 +596,19 @@ function openEveningForm(id){
   $('evf-date').value = ev ? ev.date : todayISO();
   $('evf-name').value = ev ? ev.title : '';
   state.evfPids = ev ? evPids(ev) : players.filter(p => !p.archived).map(p => p.id);
+  state.evfTracks = ev ? ev.tracks.slice() : [];
   $('evf-del').hidden = !ev;
-  renderEvfPlayers();
+  renderEvfPlayers(); renderEvfTracks();
   openSheet('sheet-evform');
+}
+function renderEvfTracks(){
+  const n = state.evfTracks.length;
+  $('evf-tracks').innerHTML = n ? state.evfTracks.map((t, i) => `<div class="li"><span class="tnum">${i + 1}.</span><span class="grow">${esc(t)}</span>
+      <button class="act" data-act="evf-track-up" data-i="${i}" ${i === 0 ? 'disabled style="opacity:.3"' : ''} aria-label="nach oben">↑</button>
+      <button class="act" data-act="evf-track-del" data-i="${i}" aria-label="entfernen">✕</button></div>`).join('')
+    : '<p class="muted small" style="margin:0">Noch keine Strecke gewählt.</p>';
+  const all = [...new Set(settings.tracks.concat(state.evfTracks))].sort((a,b) => a.localeCompare(b, 'de'));
+  $('evf-addtrack').innerHTML = '<option value="">＋ Strecke hinzufügen …</option>' + all.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
 }
 function renderEvfPlayers(){
   const ev = state.evfId ? evenings.find(e => e.id === state.evfId) : null;
@@ -607,8 +624,9 @@ async function saveEveningForm(){
   const order = players.map(p => p.id);
   const pids = state.evfPids.slice().sort((a,b) => order.indexOf(a) - order.indexOf(b));
   let ev;
-  if (state.evfId) { ev = evenings.find(e => e.id === state.evfId); ev.date = date; ev.title = $('evf-name').value.trim(); ev.pids = pids; }
-  else { ev = normEv({date, title:$('evf-name').value.trim(), pids}); evenings.push(ev); }
+  const tracks = state.evfTracks.slice();
+  if (state.evfId) { ev = evenings.find(e => e.id === state.evfId); ev.date = date; ev.title = $('evf-name').value.trim(); ev.pids = pids; ev.tracks = tracks; }
+  else { ev = normEv({date, title:$('evf-name').value.trim(), pids, tracks}); evenings.push(ev); }
   await save('evenings');
   closeSheet('sheet-evform');
   renderAll();
@@ -628,19 +646,27 @@ function openRace(id){
   state.raceId = id || null;
   const idx = race ? ev.races.indexOf(race) + 1 : ev.races.length + 1;
   $('race-title').textContent = 'Rennen ' + idx;
-  $('race-track').value = race ? race.track : '';
   $('race-del').hidden = !race;
-  const used = new Set(TRACKS); evenings.forEach(e => e.races.forEach(r => { if (r.track) used.add(r.track); }));
-  $('tracklist').innerHTML = [...used].sort((a,b) => a.localeCompare(b, 'de')).map(t => `<option value="${esc(t)}">`).join('');
-  const pids = race ? [...new Set([...evPids(ev)])] : evPids(ev);
+  // Strecke: zuerst die des Abends, dann alle übrigen
+  let def = race ? race.track : '';
+  if (!race) { const raced = ev.races.map(r => r.track);
+    def = ev.tracks.find(t => { const k = raced.indexOf(t); if (k >= 0) { raced[k] = null; return false; } return true; }) || ''; }
+  const evT = [...new Set(ev.tracks)];
+  const rest = [...new Set(settings.tracks.concat(def && !evT.includes(def) && !settings.tracks.includes(def) ? [def] : []))].filter(t => !evT.includes(t)).sort((a,b) => a.localeCompare(b, 'de'));
+  const opt = t => `<option value="${esc(t)}" ${t === def ? 'selected' : ''}>${esc(t)}</option>`;
+  $('race-track').innerHTML = `<option value="" ${def ? '' : 'selected'}>– ohne Strecke –</option>` +
+    (evT.length ? `<optgroup label="Strecken des Abends">${evT.map(opt).join('')}</optgroup><optgroup label="Weitere Strecken">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join(''));
+  const pids = evPids(ev);
   state.raceDnf = {};
   $('race-rows').innerHTML = pids.map(pid => { const r = race ? race.results.find(x => x.pid === pid) : null;
     state.raceDnf[pid] = !!(r && r.dnf);
     let opts = '<option value="">– nicht gefahren –</option>'; for (let i = 1; i <= MAX_POS; i++) opts += `<option value="${i}" ${r && r.pos === i ? 'selected' : ''}>Platz ${i}</option>`;
     return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}</b><button class="dnfbtn ${r && r.dnf ? 'on' : ''}" data-act="dnf" data-pid="${pid}" id="rp-dnf-${pid}">Ausfall (DNF)</button></div>
-      <div class="rgrid"><div style="grid-column:1 / -1"><select class="inp" id="rp-pos-${pid}" ${r && r.dnf ? 'disabled' : ''}>${opts}</select></div>
-      <div><small>Schnellste Runde</small><input class="inp" type="text" inputmode="decimal" id="rp-lap-${pid}" placeholder="1:23.456" value="${r && r.lap ? fmtLap(r.lap) : ''}" autocomplete="off"></div>
+      <div class="rgrid"><div><small>Platz</small><select class="inp" id="rp-pos-${pid}" ${r && r.dnf ? 'disabled' : ''}>${opts}</select></div>
       <div><small>Strafe (Sek.)</small><input class="inp" type="text" inputmode="decimal" id="rp-pen-${pid}" placeholder="0" value="${r && r.pen ? String(r.pen).replace('.', ',') : ''}" autocomplete="off"></div></div></div>`; }).join('');
+  const aw = race ? race.awards : {};
+  $('race-awards').innerHTML = AWARDS.map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" id="aw-${a.id}">
+      <option value="">–</option>${pids.map(pid => `<option value="${pid}" ${aw[a.id] === pid ? 'selected' : ''}>${esc(pById(pid).name)}</option>`).join('')}</select></div>`).join('');
   openSheet('sheet-race');
 }
 async function saveRace(){
@@ -651,18 +677,17 @@ async function saveRace(){
     const pid = sel.id.slice(7); const name = pById(pid).name;
     const dnf = !!state.raceDnf[pid];
     const pos = dnf ? null : (parseInt(sel.value, 10) || null);
-    const lapStr = $('rp-lap-' + pid).value; let lap = parseLap(lapStr);
-    if (Number.isNaN(lap)) { err = err || `Rundenzeit von ${name} ist unlesbar. Beispiel: 1:23.456`; lap = null; }
     const penStr = $('rp-pen-' + pid).value.trim(); let pen = 0;
     if (penStr) { pen = parseFloat(penStr.replace(',', '.')); if (isNaN(pen) || pen < 0) { err = err || `Strafe von ${name} ist keine Zahl.`; pen = 0; } }
     if (pos) { if (used[pos]) err = err || `Platz ${pos} ist doppelt vergeben (${used[pos]} und ${name}).`; used[pos] = name; }
-    if (pos || dnf) results.push({pid, pos, dnf, lap, pen});
-    else if (lap || pen) err = err || `${name} hat eine Rundenzeit oder Strafe, aber keinen Platz. Platz wählen oder «Ausfall» antippen.`;
+    if (pos || dnf) results.push({pid, pos, dnf, pen});
+    else if (pen) err = err || `${name} hat eine Strafe, aber keinen Platz. Platz wählen oder «Ausfall» antippen.`;
   });
+  const awards = {}; AWARDS.forEach(a => { const v = $('aw-' + a.id).value; if (v) awards[a.id] = v; });
   if (err) { alert(err); return; }
   if (!results.length) { alert('Bitte mindestens für einen Fahrer einen Platz oder «Ausfall» erfassen.'); return; }
-  if (state.raceId) { const r = ev.races.find(x => x.id === state.raceId); r.track = track; r.results = results; }
-  else ev.races.push({id:uid(), track, results});
+  if (state.raceId) { const r = ev.races.find(x => x.id === state.raceId); r.track = track; r.results = results; r.awards = awards; }
+  else ev.races.push({id:uid(), track, results, awards});
   await save('evenings'); closeSheet('sheet-race'); renderAll(); renderEvening(); toast('Rennen gespeichert');
 }
 async function deleteRace(){
@@ -709,7 +734,7 @@ async function deletePlayer(){ const p = players.find(x => x.id === state.plId);
 async function savePoints(){
   const arr = $('set-points').value.split(/[,;\s]+/).filter(Boolean).map(x => parseInt(x, 10));
   if (!arr.length || arr.some(x => isNaN(x) || x < 0)) { alert('Bitte nur Zahlen, mit Komma getrennt, z. B. 25, 18, 15'); return; }
-  settings.points = arr; settings.flPoint = $('set-fl').checked; settings.flTop10 = $('set-fl10').checked;
+  settings.points = arr;
   await save('settings'); renderAll(); toast('Punktesystem übernommen');
 }
 
@@ -771,6 +796,12 @@ document.addEventListener('click', async e => {
     case 'edit-ev': openEveningForm(state.evId); break;
     case 'evf-toggle': { const i = state.evfPids.indexOf(id); if (i >= 0) state.evfPids.splice(i, 1); else state.evfPids.push(id); renderEvfPlayers(); break; }
     case 'save-evform': saveEveningForm(); break;
+    case 'evf-track-del': state.evfTracks.splice(+b.dataset.i, 1); renderEvfTracks(); break;
+    case 'evf-track-up': { const i = +b.dataset.i; if (i > 0) { const t = state.evfTracks; [t[i - 1], t[i]] = [t[i], t[i - 1]]; renderEvfTracks(); } break; }
+    case 'add-track': { const inp = $('new-track'); const v = inp.value.trim(); if (!v) { inp.focus(); break; }
+      if (settings.tracks.some(t => t.toLowerCase() === v.toLowerCase())) { alert('Diese Strecke gibt es schon.'); break; }
+      settings.tracks.push(v); settings.tracks.sort((x, y) => x.localeCompare(y, 'de')); await save('settings'); renderMehr(); toast('Strecke hinzugefügt'); break; }
+    case 'del-track': { const t = settings.tracks[+b.dataset.i]; if (t && confirm(`Strecke «${t}» aus der Liste entfernen? Gefahrene Rennen bleiben erhalten.`)) { settings.tracks.splice(+b.dataset.i, 1); await save('settings'); renderMehr(); } break; }
     case 'del-ev': deleteEvening(); break;
     case 'new-race': openRace(null); break;
     case 'open-race': openRace(id); break;
@@ -788,7 +819,7 @@ document.addEventListener('click', async e => {
     case 'archive-player': archivePlayer(); break;
     case 'del-player': deletePlayer(); break;
     case 'save-points': savePoints(); break;
-    case 'reset-points': settings.points = DEF_SETTINGS.points.slice(); settings.flPoint = true; settings.flTop10 = true; await save('settings'); renderAll(); toast('Offizielles F1-System gesetzt'); break;
+    case 'reset-points': settings.points = DEF_SETTINGS.points.slice(); await save('settings'); renderAll(); toast('Offizielles F1-System gesetzt'); break;
     case 'add-counter': settings.counters.push({id:'c_' + uid(), emoji:'🏁', name:'Neuer Zähler'}); await save('settings'); renderMehr(); break;
     case 'del-counter': { const c = settings.counters[+b.dataset.i]; if (c && confirm(`Zähler «${c.name}» entfernen? Bereits gezählte Werte werden ausgeblendet.`)) { settings.counters.splice(+b.dataset.i, 1); await save('settings'); renderAll(); } break; }
     case 'export': doExport(); break;
@@ -797,12 +828,19 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.id === 'evf-addtrack') { if (t.value) { state.evfTracks.push(t.value); renderEvfTracks(); } return; }
+  if (t.dataset && t.dataset.ti !== undefined) {
+    const i = +t.dataset.ti, v = t.value.trim();
+    if (!v || settings.tracks.some((x, k) => k !== i && x.toLowerCase() === v.toLowerCase())) { t.value = settings.tracks[i]; if (v) alert('Diese Strecke gibt es schon.'); return; }
+    settings.tracks[i] = v; await save('settings'); return;
+  }
   if (t.dataset && t.dataset.ci !== undefined) {
     const c = settings.counters[+t.dataset.ci]; if (!c) return;
     const v = t.value.trim(); if (!v) { t.value = c[t.dataset.cf]; return; }
     c[t.dataset.cf] = v; await save('settings'); renderStats();
   }
 });
+document.addEventListener('toggle', e => { if (e.target.id === 'tracks-box') state.tracksOpen = e.target.open; }, true);
 $('import-file').addEventListener('change', e => { const f = e.target.files[0]; if (f) doImport(f); e.target.value = ''; });
 
 /* ---------- Version & Service Worker ---------- */
@@ -817,7 +855,7 @@ window.addEventListener('load', () => { if ('serviceWorker' in navigator) naviga
   const [p, ev, s, lb] = await Promise.all([Storage.get('players'), Storage.get('evenings'), Storage.get('settings'), Storage.get('lastBackup')]);
   players = Array.isArray(p) ? p : [];
   evenings = Array.isArray(ev) ? ev.map(normEv) : [];
-  settings = Object.assign({}, DEF_SETTINGS, s || {});
+  settings = normSettings(s);
   lastBackup = lb;
   prepareBackup();
   renderAll(); setTab('abende'); measureBars();
