@@ -96,6 +96,31 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .rgrid .inp{padding:10px}
 .rgrid small{display:block;margin-bottom:4px;font-size:12px;color:var(--muted)}
+.rgrid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.rgrid3 .inp{padding:10px 8px}
+.rgrid3 select.inp{padding-right:24px;background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%}
+.rgrid3 small{display:block;margin-bottom:4px;font-size:12px;color:var(--muted)}
+.qchips{display:flex;flex-wrap:wrap;gap:8px}
+.qchip{display:inline-flex;align-items:center;gap:2px;padding:9px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface2);font-size:15px}
+.qchip.on{border-color:var(--accent);background:#3a1614}
+.qchip b{margin-left:8px;color:var(--accent)}
+.li .addbtn,.addbtn{padding:12px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
+.plink{display:block;padding:0;border:0;background:none;text-align:left}
+tr.tap{cursor:pointer}
+tr.tap:active td{background:var(--surface2)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{padding:10px;border-radius:10px;background:var(--surface2);text-align:center}
+.tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.tile span{font-size:11px;color:var(--muted)}
+.badges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.badge{display:flex;gap:8px;align-items:flex-start;padding:10px;border-radius:10px;background:var(--surface2)}
+.badge i{font-style:normal;font-size:22px;line-height:1}
+.badge b{display:block;font-size:13px}
+.badge span{font-size:11px;color:var(--muted)}
+.badge.off{opacity:.35}
+.sharerow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.sharerow .btn + .btn{margin-top:0}
+.linkbtn{margin-top:10px;padding:4px 0;border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline}
 .awrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .awrow:first-child{border-top:0;padding-top:0}
 .awrow span{flex:1;min-width:0}
@@ -168,6 +193,8 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
     <input class="inp" type="date" id="evf-date">
     <label class="f" for="evf-name">Titel (optional)</label>
     <input class="inp" type="text" id="evf-name" placeholder="z. B. Saisonfinale bei Marco" autocomplete="off">
+    <label class="f" for="evf-champ">Meisterschaft (optional)</label>
+    <select class="inp" id="evf-champ"></select>
     <label class="f">Wer fährt mit?</label>
     <div id="evf-players"></div>
     <label class="f">Strecken des Abends (Reihenfolge)</label>
@@ -187,7 +214,12 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
   <div class="sheet-body">
     <label class="f" for="race-track">Strecke</label>
     <select class="inp" id="race-track"></select>
-    <p class="muted small" style="margin:12px 2px 10px">Platz = Endergebnis im Rennen (nach Strafen). Wer leer bleibt, ist dieses Rennen nicht gefahren.</p>
+    <h2>Schnelleingabe Zieleinlauf</h2>
+    <div class="card"><p class="muted small" style="margin:0 0 10px">In Zielreihenfolge antippen – jeder bekommt den nächsten freien Platz. Nochmals tippen entfernt den Platz. Bei KI-Autos dazwischen den Platz unten anpassen.</p>
+      <div class="qchips" id="race-quick"></div>
+      <button class="linkbtn" data-act="quick-reset">Zielplätze zurücksetzen</button></div>
+    <h2>Resultate</h2>
+    <p class="muted small" style="margin:0 2px 10px">Start = Startplatz (optional, für Pole und gutgemachte Plätze). Ziel = Endergebnis nach Strafen. Ohne Zielplatz = nicht gefahren.</p>
     <div id="race-rows"></div>
     <h2>Titel</h2>
     <div class="card" id="race-awards"></div>
@@ -213,6 +245,16 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
     </div>
     <p class="muted small" id="pl-hint"></p>
   </div>
+</div>
+
+<!-- Fahrerprofil -->
+<div class="sheet top" id="sheet-profile" hidden>
+  <div class="sheet-head">
+    <button class="hbtn l" data-act="close" data-sheet="sheet-profile">‹ Zurück</button>
+    <h3 id="prof-title">Fahrer</h3>
+    <span class="hbtn"></span>
+  </div>
+  <div class="sheet-body" id="prof-body"></div>
 </div>
 
 <!-- Teilen erneut -->
@@ -272,7 +314,7 @@ const COLORS = ['#FF3B30','#0A84FF','#FF9F0A','#30D158','#BF5AF2','#64D2FF','#FF
 const MAX_POS = 22;
 
 /* ---------- Zustand ---------- */
-let players = [], evenings = [], settings = {}, lastBackup = null;
+let players = [], evenings = [], settings = {}, lastBackup = null, champs = [];
 const state = { tab:'abende', season:'all', evId:null, raceId:null, raceDnf:{}, plId:null, plColor:null, evfPids:[], evfTracks:[], evfId:null };
 
 /* ---------- Helfer ---------- */
@@ -286,7 +328,7 @@ const num = n => Number(n).toLocaleString('de-CH');
 function pById(id){ return players.find(p => p.id === id) || {id, name:'?', color:'#888'}; }
 function pName(id){ const p = pById(id); return `<span class="dot" style="background:${esc(p.color)}"></span>${esc(p.name)}`; }
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
-function normEv(ev){ const e = Object.assign({id:uid(), date:todayISO(), title:'', pids:[], tracks:[], races:[], fun:{}, dotd:null}, ev);
+function normEv(ev){ const e = Object.assign({id:uid(), date:todayISO(), title:'', pids:[], tracks:[], races:[], fun:{}, dotd:null, champId:null}, ev);
   if (!Array.isArray(e.tracks)) e.tracks = [];
   e.races = (e.races || []).map(r => { const x = Object.assign({id:uid(), track:'', results:[], awards:{}}, r);
     x.awards = Object.assign({}, x.awards || {});
@@ -317,15 +359,22 @@ function eveningStandings(ev){
   return Object.values(m).sort((a,b) => b.pts - a.pts || b.wins - a.wins || a.best - b.best);
 }
 function eveningWinner(ev){ const st = eveningStandings(ev); return st[0] && st[0].pts > 0 ? st[0] : null; }
-function filteredEvs(){ return state.season === 'all' ? evenings : evenings.filter(e => e.date.startsWith(state.season)); }
+/* Filter: 'all', Jahr '2026' oder Meisterschaft 'c:<id>' */
+function filteredEvs(){ const s = state.season;
+  if (s === 'all') return evenings;
+  if (s.startsWith('c:')) return evenings.filter(e => e.champId === s.slice(2));
+  return evenings.filter(e => e.date.startsWith(s)); }
+const gained = r => (r.start && r.pos && !r.dnf) ? r.start - r.pos : null;
 function aggregate(evs){
   const m = {};
-  const get = pid => m[pid] || (m[pid] = {pid, races:0, pts:0, wins:0, pod:0, dnf:0, posSum:0, posN:0, best:null, pen:0, evWins:0, evs:0, aw:{}, fun:{}});
+  const get = pid => m[pid] || (m[pid] = {pid, races:0, pts:0, wins:0, pod:0, dnf:0, posSum:0, posN:0, best:null, pen:0, evWins:0, evs:0, poles:0, gain:0, bestGain:null, aw:{}, fun:{}});
   sortedEvs(evs).forEach(ev => {
     evPids(ev).forEach(pid => get(pid).evs++);
     ev.races.forEach(race => {
       race.results.forEach(r => { if (!ran(r)) return; const s = get(r.pid);
         s.races++; s.pts += resPoints(r); s.pen += Number(r.pen) || 0;
+        if (r.start === 1) s.poles++;
+        const g = gained(r); if (g !== null) { s.gain += g; if (s.bestGain === null || g > s.bestGain) s.bestGain = g; }
         if (r.dnf) s.dnf++; else { s.posSum += r.pos; s.posN++; if (r.pos <= 3) s.pod++; if (s.best === null || r.pos < s.best) s.best = r.pos; } });
       const w = raceWinner(race); if (w) get(w).wins++;
       AWARDS.forEach(a => { const pid = race.awards[a.id]; if (pid) { const s = get(pid); s.aw[a.id] = (s.aw[a.id] || 0) + 1; } }); });
@@ -339,12 +388,12 @@ function years(){ return [...new Set(evenings.map(e => e.date.slice(0,4)))].sort
 /* ---------- Speichern / Backup ---------- */
 let backupFile = null;
 function prepareBackup(){
-  const data = {app:APP, version:1, exported:new Date().toISOString(), data:{players, evenings, settings}};
+  const data = {app:APP, version:1, exported:new Date().toISOString(), data:{players, evenings, settings, champs}};
   try { backupFile = new File([JSON.stringify(data)], `rennabend-backup-${todayISO()}.json`, {type:'application/json'}); }
   catch(e){ backupFile = new Blob([JSON.stringify(data)], {type:'application/json'}); backupFile.name = `rennabend-backup-${todayISO()}.json`; }
 }
 async function save(...keys){
-  const map = {players, evenings, settings};
+  const map = {players, evenings, settings, champs};
   await Promise.all(keys.map(k => Storage.set(k, map[k])));
   prepareBackup();
 }
@@ -408,6 +457,8 @@ function eveningPdf(ev){
   d.rect(L, d.y - 4, 6, 24, RED); d.text(L + 14, d.y, 'Rennabend', 22, true);
   d.y -= 24; d.text(L, d.y, fmtDate(ev.date, true), 12, false, '#333333');
   if (ev.title) { d.y -= 16; d.text(L, d.y, cut(ev.title, 80), 11, false, MUTED); }
+  const pch = ev.champId && champs.find(c => c.id === ev.champId);
+  if (pch) { d.y -= 16; d.text(L, d.y, 'Meisterschaft: ' + cut(pch.name, 60), 11, true, '#8A6D00'); }
   const st = eveningStandings(ev), w = eveningWinner(ev);
   if (w) { d.y -= 40; d.rect(L, d.y - 10, R - L, 34, '#FFF4CC'); d.rect(L, d.y - 10, 4, 34, '#E6B800');
     d.text(L + 14, d.y + 9, 'FAHRER DES ABENDS', 8, true, '#8A6D00'); d.text(L + 14, d.y - 4, `${pById(w.pid).name} – ${w.pts} Punkte`, 13, true); }
@@ -431,7 +482,8 @@ function eveningPdf(ev){
     d.text(L, d.y, `Rennen ${i + 1}${race.track ? ' – ' + cut(race.track, 50) : ''}`, 11.5, true, RED); d.y -= 16;
     rs.forEach(r => { d.text(L + 4, d.y, r.dnf ? 'DNF' : 'P' + r.pos, 10, true, r.dnf ? '#B3261E' : '#111111'); dot(L + 40, d.y, r.pid);
       d.text(L + 52, d.y, cut(pById(r.pid).name, 30), 10); d.text(330, d.y, resPoints(r) + ' Pkt.', 10);
-      if (r.pen) d.text(400, d.y, `Strafe ${String(r.pen).replace('.', ',')} s`, 9, false, MUTED); d.y -= 14; });
+      if (r.start) { const g = gained(r); d.text(390, d.y, `Start P${r.start}${g ? (g > 0 ? ' (+' + g + ')' : ' (' + g + ')') : ''}`, 9, false, MUTED); }
+      if (r.pen) d.text(470, d.y, `Strafe ${String(r.pen).replace('.', ',')} s`, 9, false, MUTED); d.y -= 14; });
     aws.forEach((a, k) => { const x = k % 2 ? 300 : L + 4; d.text(x, d.y, `${a.name}: ${cut(pById(race.awards[a.id]).name, 24)}`, 9, false, '#555555'); if (k % 2 || k === aws.length - 1) d.y -= 13; });
     d.y -= 10; });
   // Spass
@@ -463,7 +515,9 @@ function doImport(file){
     const msg = `Sicherung vom ${obj.exported ? fmtDate(obj.exported.slice(0,10)) : '?'} laden?\n${pl.length} Fahrer, ${ev.length} Abende${skipped ? `, ${skipped} fehlerhafte übersprungen` : ''}.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt.`;
     if (!confirm(msg)) return;
     players = pl; evenings = ev.map(normEv); settings = normSettings(d.settings);
-    await save('players', 'evenings', 'settings'); renderAll(); toast('Sicherung geladen');
+    champs = Array.isArray(d.champs) ? d.champs.filter(c => c && c.id && c.name) : [];
+    state.season = 'all';
+    await save('players', 'evenings', 'settings', 'champs'); renderAll(); toast('Sicherung geladen');
   };
   rd.readAsText(file);
 }
@@ -501,19 +555,21 @@ function renderAbende(){
 /* ---------- Render: Wertung ---------- */
 function seasonChips(){
   const ys = years();
+  const cs = champs.filter(c => evenings.some(e => e.champId === c.id));
   return `<div class="subhead"><div class="chips"><button class="chip ${state.season === 'all' ? 'on' : ''}" data-act="season" data-y="all">Alle Abende</button>${
+    cs.map(c => `<button class="chip ${state.season === 'c:' + c.id ? 'on' : ''}" data-act="season" data-y="c:${c.id}">🏆 ${esc(c.name)}</button>`).join('')}${
     ys.map(y => `<button class="chip ${state.season === y ? 'on' : ''}" data-act="season" data-y="${y}">Saison ${y}</button>`).join('')}</div></div>`;
 }
 function posBadge(pos, dnf){ if (dnf) return '<span class="pos dnf">DNF</span>'; return `<span class="pos ${pos <= 3 ? 'p' + pos : ''}">${pos}</span>`; }
 function renderWertung(){
   const el = $('tab-wertung'); const evs = filteredEvs(); const st = aggregate(evs).filter(s => s.races || s.evs);
   if (!st.length) { el.innerHTML = seasonChips() + `<div class="empty"><b>Noch keine Resultate</b>Sobald Rennen erfasst sind, erscheint hier die Fahrerwertung.</div>`; return; }
-  const rows = st.map((s, i) => `<tr><td class="n">${posBadge(i + 1)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td>
-    <td>${s.wins}</td><td>${s.pod}</td><td>${s.aw.fl || 0}</td><td>${s.posN ? (s.posSum / s.posN).toFixed(1).replace('.', ',') : '–'}</td><td>${s.dnf}</td><td>${s.evWins}</td><td>${s.races}</td></tr>`).join('');
+  const rows = st.map((s, i) => `<tr class="tap" data-act="profile" data-id="${s.pid}"><td class="n">${posBadge(i + 1)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td>
+    <td>${s.wins}</td><td>${s.pod}</td><td>${s.poles}</td><td>${s.aw.fl || 0}</td><td>${s.posN ? (s.posSum / s.posN).toFixed(1).replace('.', ',') : '–'}</td><td>${s.dnf}</td><td>${s.evWins}</td><td>${s.races}</td></tr>`).join('');
   const evList = sortedEvs(evs).reverse().map(ev => { const w = eveningWinner(ev);
     return `<div class="fact"><span>${esc(fmtDate(ev.date))}</span><span class="v">${w ? pName(w.pid) + ' · ' + w.pts : '–'}</span></div>`; }).join('');
-  el.innerHTML = seasonChips() + `<div class="card"><div class="tablewrap"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Podest</th><th>SR</th><th>Ø Pl.</th><th>DNF</th><th>🏆</th><th>Rennen</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="muted small" style="margin:10px 0 0">Siege = Titel «Rennsieger» (sonst Platz 1) · SR = schnellste Runde · 🏆 = Fahrer des Abends (meiste Punkte am Abend) · Ø Pl. ohne Ausfälle</p></div>
+  el.innerHTML = seasonChips() + `<div class="card"><div class="tablewrap"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Podest</th><th>Pole</th><th>SR</th><th>Ø Pl.</th><th>DNF</th><th>🏆</th><th>Rennen</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted small" style="margin:10px 0 0">Fahrer antippen für das Profil · Siege = Titel «Rennsieger» (sonst Platz 1) · Pole = Startplatz 1 · SR = schnellste Runde · 🏆 = Fahrer des Abends (meiste Punkte am Abend) · Ø Pl. ohne Ausfälle</p></div>
     <h2>⭐ Fahrer des Abends</h2><div class="card">${evList}</div>`;
 }
 
@@ -572,6 +628,9 @@ function facts(evs, st){
   let bestEv = null; evs.forEach(ev => { const w = eveningWinner(ev); if (w && (!bestEv || w.pts > bestEv.pts)) bestEv = {pid:w.pid, pts:w.pts, date:ev.date}; });
   if (bestEv) out.push(['Meiste Punkte an einem Abend', pName(bestEv.pid) + ' · ' + bestEv.pts]);
   by('wins', 'Meiste Siege');
+  by('poles', 'Meiste Poles');
+  by('gain', 'Meiste Plätze gutgemacht (gesamt)', v => '+' + v);
+  by('bestGain', 'Grösste Aufholjagd (1 Rennen)', v => '+' + v + ' Plätze');
   by('dnf', 'Bruchpilot (meiste Ausfälle)');
   by('pen', 'Strafenkönig', v => num(v) + ' s');
   const best = st.filter(s => s.posN >= 3).sort((a,b) => a.posSum / a.posN - b.posSum / b.posN)[0];
@@ -598,23 +657,181 @@ function renderStats(){
   el.innerHTML = seasonChips() +
     `<h2>Punkteverlauf</h2><div class="card">${chartSvg(evs, st)}</div>
      <h2>Rekorde</h2><div class="card">${fx.length ? fx.map(f => `<div class="fact"><span>${f[0]}</span><span class="v">${f[1]}</span></div>`).join('') : '<p class="muted small">Noch zu wenig Daten.</p>'}</div>
+     <h2>Erfolge</h2><div class="card">${badgeOverview()}</div>
      <h2>Duelle (Head-to-Head)</h2><div class="card">${h2hTable(evs, pids)}</div>
      <h2>Titel</h2><div class="card">${titles}</div>
      <h2>Strecken</h2><div class="card">${trackList}</div>
      <h2>Spasswertung</h2><div class="card">${fun || ''}${dotd.length ? `<div class="fact"><span>⭐ Fahrer des Abends</span><span class="v small">${dotd.map(x => `${esc(pById(x.pid).name)} ${x.evWins}`).join(' · ')}</span></div>` : ''}${!fun && !dotd.length ? '<p class="muted small">Noch nichts gezählt. Zähler findest du im jeweiligen Abend.</p>' : ''}</div>`;
 }
 
+/* ---------- Erfolge (immer über alle Abende) – ids nie umbenennen ---------- */
+const BADGES = [
+  {id:'win1', e:'🏆', n:'Erster Sieg', d:'Ein Rennen gewonnen'},
+  {id:'hat', e:'🎩', n:'Hattrick', d:'3 Rennsiege in Folge'},
+  {id:'pole1', e:'🅿️', n:'Pole-Position', d:'Von Startplatz 1 gestartet'},
+  {id:'s2f', e:'🚦', n:'Start-Ziel', d:'Von der Pole aus gewonnen'},
+  {id:'slam', e:'💎', n:'Grand Slam', d:'Pole, Sieg und schnellste Runde im selben Rennen'},
+  {id:'comeback', e:'🚀', n:'Aufholjagd', d:'10+ Plätze in einem Rennen gutgemacht'},
+  {id:'perfect', e:'👑', n:'Perfekter Abend', d:'Alle Rennen eines Abends gewonnen (mind. 2)'},
+  {id:'dotd3', e:'🌟', n:'Seriensieger', d:'3× in Folge Fahrer des Abends'},
+  {id:'pod5', e:'🍾', n:'Podest-Abo', d:'5 Podestplätze in Folge'},
+  {id:'pts100', e:'💯', n:'Hunderter', d:'100 Punkte insgesamt'},
+  {id:'pts500', e:'🔥', n:'Punktejäger', d:'500 Punkte insgesamt'},
+  {id:'vet', e:'🏁', n:'Veteran', d:'50 Rennen gefahren'},
+  {id:'clean5', e:'😇', n:'Saubermann', d:'5× «Sauberster Fahrer»'},
+  {id:'wreck', e:'🧱', n:'Bruchpilot', d:'3 Ausfälle an einem Abend'}
+];
+function computeBadges(){
+  const got = {}; const t = {};
+  const P = pid => t[pid] || (t[pid] = {win:0, pod:0, pts:0, races:0, clean:0, dotd:0});
+  const give = (pid, id, date) => { got[pid] = got[pid] || {}; if (!got[pid][id]) got[pid][id] = date; };
+  sortedEvs(evenings).forEach(ev => {
+    const evDnf = {}, evWins = {};
+    ev.races.forEach(race => {
+      const w = raceWinner(race), fl = race.awards.fl;
+      if (w) evWins[w] = (evWins[w] || 0) + 1;
+      if (race.awards.clean) { const c = P(race.awards.clean); c.clean++; if (c.clean >= 5) give(race.awards.clean, 'clean5', ev.date); }
+      const pids = new Set(race.results.filter(ran).map(r => r.pid)); if (w) pids.add(w);
+      pids.forEach(pid => { const s = P(pid); const r = race.results.find(x => x.pid === pid) || {};
+        if (ran(r)) { s.races++; s.pts += resPoints(r); }
+        s.win = pid === w ? s.win + 1 : 0;
+        s.pod = (!r.dnf && r.pos && r.pos <= 3) ? s.pod + 1 : 0;
+        if (r.dnf) evDnf[pid] = (evDnf[pid] || 0) + 1;
+        if (pid === w) give(pid, 'win1', ev.date);
+        if (s.win >= 3) give(pid, 'hat', ev.date);
+        if (r.start === 1) { give(pid, 'pole1', ev.date); if (pid === w) { give(pid, 's2f', ev.date); if (fl === pid) give(pid, 'slam', ev.date); } }
+        const g = gained(r); if (g !== null && g >= 10) give(pid, 'comeback', ev.date);
+        if (s.pod >= 5) give(pid, 'pod5', ev.date);
+        if (s.pts >= 100) give(pid, 'pts100', ev.date);
+        if (s.pts >= 500) give(pid, 'pts500', ev.date);
+        if (s.races >= 50) give(pid, 'vet', ev.date); });
+    });
+    Object.entries(evDnf).forEach(([pid, n]) => { if (n >= 3) give(pid, 'wreck', ev.date); });
+    if (ev.races.length >= 2) Object.entries(evWins).forEach(([pid, n]) => { if (n === ev.races.length) give(pid, 'perfect', ev.date); });
+    if (ev.races.length) { const wn = eveningWinner(ev);
+      evPids(ev).forEach(pid => { const s = P(pid); s.dotd = wn && wn.pid === pid ? s.dotd + 1 : 0; if (s.dotd >= 3) give(pid, 'dotd3', ev.date); }); }
+  });
+  return got;
+}
+function badgeOverview(){
+  const got = computeBadges();
+  const rows = BADGES.map(b => { const who = Object.keys(got).filter(pid => got[pid][b.id]).sort((x, y) => got[x][b.id] < got[y][b.id] ? -1 : 1);
+    return `<div class="fact"><span>${b.e} ${esc(b.n)}<br><span class="muted small">${esc(b.d)}</span></span><span class="v small">${who.length ? who.map(p => esc(pById(p).name)).join(', ') : '<span class="muted">–</span>'}</span></div>`; });
+  return rows.join('');
+}
+
+/* ---------- Fahrerprofil ---------- */
+function filterLabel(){ const s = state.season; if (s === 'all') return 'Alle Abende';
+  if (s.startsWith('c:')) { const c = champs.find(x => x.id === s.slice(2)); return c ? '🏆 ' + c.name : 'Meisterschaft'; } return 'Saison ' + s; }
+function formSvg(list){
+  // list: [{pos, dnf, track}] chronologisch, max. 10
+  if (!list.length) return '<p class="muted small" style="margin:0">Noch keine Rennen.</p>';
+  const W = 340, H = 150, L = 28, R = 10, T = 12, B = 22;
+  const maxP = Math.max(5, ...list.map(r => r.dnf ? 0 : r.pos));
+  const n = list.length, x = i => n === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (n - 1);
+  const y = p => T + (H - T - B) * (p - 1) / (maxP - 1);
+  let g = ''; [1, Math.round((1 + maxP) / 2), maxP].forEach(p => { g += `<line x1="${L}" x2="${W - R}" y1="${y(p)}" y2="${y(p)}" stroke="#2E313A"/><text x="${L - 6}" y="${y(p) + 4}" fill="#8D919C" font-size="10" text-anchor="end">P${p}</text>`; });
+  const fin = list.map((r, i) => r.dnf ? null : `${x(i).toFixed(1)},${y(r.pos).toFixed(1)}`);
+  let path = ''; let seg = []; fin.forEach(p => { if (p) seg.push(p); else { if (seg.length > 1) path += `<polyline points="${seg.join(' ')}" fill="none" stroke="#FF3B30" stroke-width="2.5" stroke-linejoin="round"/>`; seg = []; } });
+  if (seg.length > 1) path += `<polyline points="${seg.join(' ')}" fill="none" stroke="#FF3B30" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const dots = list.map((r, i) => r.dnf ? `<text x="${x(i)}" y="${H - B + 4}" fill="#ff8a80" font-size="11" font-weight="700" text-anchor="middle">✕</text>`
+    : `<circle cx="${x(i)}" cy="${y(r.pos)}" r="4" fill="${r.pos === 1 ? '#FFD60A' : '#FF3B30'}"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Formkurve">${g}${path}${dots}<text x="${L}" y="${H - 4}" fill="#8D919C" font-size="10">älter</text><text x="${W - R}" y="${H - 4}" fill="#8D919C" font-size="10" text-anchor="end">neuestes Rennen</text></svg>
+    <p class="muted small" style="margin:6px 0 0">Zielplätze der letzten ${n} Rennen · ✕ = Ausfall · gelb = Sieg</p>`;
+}
+function renderProfile(pid){
+  const p = pById(pid), evs = filteredEvs();
+  const s = aggregate(evs).find(x => x.pid === pid) || {races:0, pts:0, wins:0, pod:0, poles:0, dnf:0, posN:0, posSum:0, best:null, evWins:0, gain:0, aw:{}};
+  $('prof-title').textContent = p.name;
+  // Rennen chronologisch
+  const races = []; sortedEvs(evs).forEach(ev => ev.races.forEach(race => { const r = race.results.find(x => x.pid === pid);
+    if (r && ran(r)) races.push({pos:r.pos, dnf:r.dnf, start:r.start, track:(race.track || '').trim() || 'Ohne Strecke', win: raceWinner(race) === pid}); }));
+  // Strecken
+  const tr = {}; races.forEach(r => { const d = tr[r.track] || (tr[r.track] = {name:r.track, n:0, sum:0, fin:0, wins:0}); d.n++; if (!r.dnf) { d.sum += r.pos; d.fin++; } if (r.win) d.wins++; });
+  const tl = Object.values(tr).filter(d => d.fin).sort((a, b) => a.sum / a.fin - b.sum / b.fin);
+  const trackRows = tl.map((d, i) => `<div class="fact"><span>${i === 0 && tl.length > 1 ? '🟢 ' : i === tl.length - 1 && tl.length > 1 ? '🔴 ' : ''}${esc(d.name)} <span class="muted small">· ${d.n}×${d.wins ? ' · ' + d.wins + ' Sieg' + (d.wins > 1 ? 'e' : '') : ''}</span></span><span class="v">Ø ${(d.sum / d.fin).toFixed(1).replace('.', ',')}</span></div>`).join('');
+  // Duelle
+  const duel = {}; evs.forEach(ev => ev.races.forEach(race => { const me = race.results.find(x => x.pid === pid); if (!me || !ran(me)) return;
+    race.results.forEach(o => { if (o.pid === pid || !ran(o)) return; const d = duel[o.pid] || (duel[o.pid] = [0, 0]);
+      if (!me.dnf && (o.dnf || me.pos < o.pos)) d[0]++; else if (!o.dnf && (me.dnf || o.pos < me.pos)) d[1]++; }); }));
+  const duelRows = Object.entries(duel).sort((a, b) => (b[1][0] - b[1][1]) - (a[1][0] - a[1][1])).map(([o, d]) =>
+    `<div class="fact"><span>${pName(o)}</span><span class="v" style="color:${d[0] > d[1] ? 'var(--ok)' : d[0] < d[1] ? '#ff8a80' : 'inherit'}">${d[0]} : ${d[1]}</span></div>`).join('');
+  const got = computeBadges()[pid] || {};
+  const avg = s.posN ? (s.posSum / s.posN).toFixed(1).replace('.', ',') : '–';
+  const tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
+  $('prof-body').innerHTML = `<div class="row" style="margin-bottom:4px"><span class="dot" style="background:${esc(p.color)};width:16px;height:16px"></span><b style="font-size:20px">${esc(p.name)}</b></div>
+    <p class="muted small" style="margin:0 0 12px">Auswertung: ${esc(filterLabel())} (Filter in Wertung/Statistik) · Erfolge immer gesamt</p>
+    <div class="tiles">${tile(s.pts, 'Punkte')}${tile(s.wins, 'Siege')}${tile(s.pod, 'Podeste')}${tile(s.poles, 'Poles')}${tile(avg, 'Ø Platz')}${tile(s.best || '–', 'Bester Platz')}${tile(s.races, 'Rennen')}${tile(s.dnf, 'Ausfälle')}${tile(s.evWins, '⭐ Abende')}</div>
+    <h2>Formkurve</h2><div class="card">${formSvg(races.slice(-10))}</div>
+    <h2>Erfolge (${Object.keys(got).length}/${BADGES.length})</h2><div class="badges">${BADGES.map(b => `<div class="badge ${got[b.id] ? '' : 'off'}"><i>${b.e}</i><div><b>${esc(b.n)}</b><span>${got[b.id] ? 'erreicht ' + esc(fmtDate(got[b.id])) : esc(b.d)}</span></div></div>`).join('')}</div>
+    <h2>Strecken (Ø Zielplatz)</h2><div class="card">${trackRows || '<p class="muted small" style="margin:0">Noch keine Daten.</p>'}</div>
+    <h2>Duelle</h2><div class="card">${duelRows || '<p class="muted small" style="margin:0">Noch keine Duelle.</p>'}</div>
+    <h2>Titel</h2><div class="card">${AWARDS.map(a => `<div class="fact"><span>${a.emoji} ${esc(a.name)}</span><span class="v">${s.aw[a.id] || 0}</span></div>`).join('')}
+      <div class="fact"><span>⬆️ Plätze gutgemacht</span><span class="v">${s.gain > 0 ? '+' : ''}${s.gain}</span></div></div>`;
+}
+function openProfile(pid){ state.profId = pid; renderProfile(pid); openSheet('sheet-profile'); }
+
+/* ---------- Abendwertung als Bild (PNG) ---------- */
+function eveningImage(ev){
+  const st = eveningStandings(ev), w = eveningWinner(ev);
+  const W = 1080, rowH = 96, F = "-apple-system, 'Segoe UI', system-ui, sans-serif";
+  const H = 360 + (w ? 170 : 0) + st.length * rowH + 60 + ev.races.length * 58 + 110;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#0F1014'; g.fillRect(0, 0, W, H);
+  // Zielflagge oben
+  for (let i = 0; i < 27; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#1A1C22' : '#2E313A'; g.fillRect(i * 40, j * 20, 40, 20); }
+  let y = 120;
+  g.fillStyle = '#FF3B30'; g.save(); g.translate(70, y - 52); g.transform(1, 0, -0.27, 1, 0, 0); g.fillRect(0, 0, 16, 60); g.restore();
+  g.fillStyle = '#F3F3F5'; g.font = `800 64px ${F}`; g.fillText('Rennabend', 106, y);
+  y += 56; g.fillStyle = '#C9CCD3'; g.font = `500 36px ${F}`; g.fillText(fmtDate(ev.date, true), 70, y);
+  if (ev.title) { y += 46; g.fillStyle = '#8D919C'; g.font = `400 32px ${F}`; g.fillText(ev.title.slice(0, 48), 70, y); }
+  const ch = ev.champId && champs.find(x => x.id === ev.champId); if (ch) { y += 44; g.fillStyle = '#FFD60A'; g.font = `600 30px ${F}`; g.fillText('🏆 ' + ch.name.slice(0, 40), 70, y); }
+  y += 40;
+  const round = (x, yy, ww, hh, r, fill) => { g.beginPath(); g.moveTo(x + r, yy); g.arcTo(x + ww, yy, x + ww, yy + hh, r); g.arcTo(x + ww, yy + hh, x, yy + hh, r); g.arcTo(x, yy + hh, x, yy, r); g.arcTo(x, yy, x + ww, yy, r); g.closePath(); g.fillStyle = fill; g.fill(); };
+  if (w) { round(60, y, W - 120, 140, 24, '#2A2410'); g.fillStyle = '#FFD60A'; g.font = `600 30px ${F}`; g.fillText('⭐ FAHRER DES ABENDS', 96, y + 52);
+    g.fillStyle = '#F3F3F5'; g.font = `800 52px ${F}`; g.fillText(`${pById(w.pid).name.slice(0, 22)} · ${w.pts} Pkt.`, 96, y + 112); y += 170; }
+  // Tabelle
+  g.fillStyle = '#8D919C'; g.font = `600 26px ${F}`; g.fillText('ABENDWERTUNG', 70, y + 30); g.textAlign = 'right'; g.fillText('PUNKTE', W - 70, y + 30); g.fillText('SIEGE', W - 260, y + 30); g.textAlign = 'left';
+  y += 60;
+  const medal = ['#FFD60A', '#C7CBD3', '#D08A4E'];
+  st.forEach((s, i) => { round(60, y, W - 120, rowH - 14, 18, '#1A1C22');
+    round(84, y + 18, 50, 46, 10, medal[i] || '#262932'); g.fillStyle = i < 3 ? '#000' : '#F3F3F5'; g.font = `800 30px ${F}`; g.textAlign = 'center'; g.fillText(String(i + 1), 109, y + 52); g.textAlign = 'left';
+    g.fillStyle = pById(s.pid).color; g.beginPath(); g.arc(168, y + 41, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#F3F3F5'; g.font = `${i === 0 ? 800 : 600} 38px ${F}`; g.fillText(pById(s.pid).name.slice(0, 22), 192, y + 54);
+    g.textAlign = 'right'; g.font = `800 42px ${F}`; g.fillText(String(s.pts), W - 84, y + 56); g.fillStyle = '#8D919C'; g.font = `600 34px ${F}`; g.fillText(String(s.wins), W - 270, y + 54); g.textAlign = 'left';
+    y += rowH; });
+  // Rennen
+  y += 20; g.fillStyle = '#8D919C'; g.font = `600 26px ${F}`; g.fillText('RENNEN', 70, y + 10); y += 30;
+  ev.races.forEach((race, i) => { const rw = raceWinner(race); y += 58;
+    g.fillStyle = '#F3F3F5'; g.font = `600 32px ${F}`; g.fillText(`${i + 1}. ${(race.track || 'Rennen').slice(0, 26)}`, 70, y);
+    if (rw) { g.textAlign = 'right'; g.fillStyle = '#C9CCD3'; g.font = `500 32px ${F}`; g.fillText('🏁 ' + pById(rw).name.slice(0, 18), W - 70, y); g.textAlign = 'left'; } });
+  g.fillStyle = '#5E626C'; g.font = `400 24px ${F}`; g.fillText('Rennabend · Statistik für F1-Abende', 70, H - 44);
+  const data = c.toDataURL('image/png'); const bin = atob(data.split(',')[1]); const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+function shareImage(){
+  const ev = curEv(); if (!ev) return;
+  let f; try { f = new File([eveningImage(ev)], `Rennabend-${ev.date}.png`, {type:'image/png'}); }
+  catch(e){ console.error(e); alert('Bild konnte nicht erstellt werden.'); return; }
+  shareFile(f, null);
+}
+
 /* ---------- Render: Fahrer & Mehr ---------- */
 function renderMehr(){
   const el = $('tab-mehr'); const agg = aggregate(evenings); const am = {}; agg.forEach(s => am[s.pid] = s);
   const pl = p => { const s = am[p.id]; return `<div class="li"><span class="dot" style="background:${esc(p.color)};width:14px;height:14px"></span>
-    <div class="grow"><b>${esc(p.name)}</b><div class="muted small">${s ? `${s.races} Rennen · ${s.pts} Pkt. · ${s.wins} Siege` : 'noch keine Rennen'}</div></div>
+    <button class="grow plink" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}</b> <span class="muted">›</span><div class="muted small">${s ? `${s.races} Rennen · ${s.pts} Pkt. · ${s.wins} Siege` : 'noch keine Rennen'}</div></button>
     <button class="act" data-act="edit-player" data-id="${p.id}">Bearbeiten</button></div>`; };
   const act = players.filter(p => !p.archived), arch = players.filter(p => p.archived);
   const bdate = lastBackup ? fmtDate(lastBackup.slice(0,10)) : 'noch nie';
   el.innerHTML = `<h2>Fahrer</h2><div class="card">${act.length ? act.map(pl).join('') : '<p class="muted small">Noch keine Fahrer.</p>'}
       <div style="margin-top:10px"><button class="btn sec" data-act="new-player">＋ Fahrer hinzufügen</button></div></div>
     ${arch.length ? `<h2>Ausgeblendete Fahrer</h2><div class="card">${arch.map(pl).join('')}</div>` : ''}
+    <h2>Meisterschaften</h2><div class="card">${champs.map((c, i) => { const n = evenings.filter(e => e.champId === c.id).length;
+        return `<div class="li"><input class="inp grow" type="text" value="${esc(c.name)}" data-chi="${i}" autocomplete="off"><span class="muted small" style="white-space:nowrap">${n} ${n === 1 ? 'Abend' : 'Abende'}</span><button class="act" data-act="del-champ" data-i="${i}" aria-label="${esc(c.name)} entfernen">✕</button></div>`; }).join('') || '<p class="muted small" style="margin:0">Noch keine Meisterschaft.</p>'}
+      <div class="row" style="margin-top:10px"><input class="inp grow" type="text" id="new-champ" placeholder="z. B. Winter-Cup 26/27" autocomplete="off"><button class="act addbtn" data-act="add-champ">＋</button></div>
+      <p class="muted small" style="margin:10px 0 0">Eine Meisterschaft fasst mehrere Abende zusammen. Zuordnen beim Abend («Bearbeiten»). In Wertung und Statistik als eigener Filter.</p></div>
     <h2>Punktesystem</h2><div class="card">
       <label class="f" for="set-points" style="margin-top:0">Punkte für Platz 1, 2, 3 … (mit Komma getrennt)</label>
       <input class="inp" type="text" id="set-points" inputmode="numeric" value="${esc(settings.points.join(', '))}">
@@ -622,7 +839,7 @@ function renderMehr(){
       <button class="btn sec" data-act="reset-points">Offizielles F1-System</button></div>
       <p class="muted small" style="margin:10px 0 0">Änderungen gelten rückwirkend für alle Abende.</p></div>
     <h2>Strecken</h2><details class="card" ${state.tracksOpen ? 'open' : ''} id="tracks-box"><summary style="cursor:pointer;font-weight:600">${settings.tracks.length} Strecken anzeigen / bearbeiten</summary><div style="margin-top:10px">${settings.tracks.map((t, i) => `<div class="li"><input class="inp grow" type="text" value="${esc(t)}" data-ti="${i}" autocomplete="off"><button class="act" data-act="del-track" data-i="${i}" aria-label="${esc(t)} entfernen">✕</button></div>`).join('') || '<p class="muted small">Keine Strecken.</p>'}
-      <div class="row" style="margin-top:10px"><input class="inp grow" type="text" id="new-track" placeholder="Neue Strecke" autocomplete="off"><button class="act" style="padding:12px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700" data-act="add-track">＋</button></div>
+      <div class="row" style="margin-top:10px"><input class="inp grow" type="text" id="new-track" placeholder="Neue Strecke" autocomplete="off"><button class="act addbtn" data-act="add-track">＋</button></div>
       <p class="muted small" style="margin:10px 0 0">Diese Strecken stehen beim Abend und beim Rennen zur Auswahl. Umbenennen ändert bereits gefahrene Rennen nicht.</p></div></details>
     <h2>Spasszähler</h2><div class="card"><div id="counter-list">${settings.counters.map((c, i) => `<div class="li"><input class="inp" style="width:64px;text-align:center" type="text" value="${esc(c.emoji)}" data-ci="${i}" data-cf="emoji" maxlength="4">
       <input class="inp grow" type="text" value="${esc(c.name)}" data-ci="${i}" data-cf="name"><button class="act" data-act="del-counter" data-i="${i}">✕</button></div>`).join('')}</div>
@@ -636,7 +853,8 @@ function renderMehr(){
     <h2>Info</h2><div class="card small muted">Rennabend · Version <span id="version">–</span><br>Statistik für Formel-1-Abende auf der PS5. Offline, ohne Konto.</div>`;
   showVersion();
 }
-function renderAll(){ renderAbende(); renderWertung(); renderStats(); renderMehr(); if (state.evId && !$('sheet-ev').hidden) renderEvening(); }
+function renderAll(){ renderAbende(); renderWertung(); renderStats(); renderMehr(); if (state.evId && !$('sheet-ev').hidden) renderEvening();
+  if (state.profId && !$('sheet-profile').hidden) renderProfile(state.profId); }
 
 /* ---------- Tabs ---------- */
 const TITLES = {abende:'Rennabende', wertung:'Wertung', stats:'Statistik', mehr:'Fahrer & Mehr'};
@@ -661,7 +879,8 @@ function renderEvening(){
     const rs = race.results.filter(ran).sort((a,b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos));
     const aw = AWARDS.filter(a => race.awards[a.id]).map(a => `${a.emoji} ${esc(a.name)}: <b>${esc(pById(race.awards[a.id]).name)}</b>`).join('<br>');
     return `<button class="card racecard" data-act="open-race" data-id="${race.id}"><div class="row"><span class="racetitle grow">Rennen ${i + 1}${race.track ? ' · ' + esc(race.track) : ''}</span><span class="muted small">Bearbeiten ›</span></div>
-      <div class="res">${rs.map(r => `<span>${posBadge(r.pos, r.dnf)} ${esc(pById(r.pid).name)} <span class="muted small">${resPoints(r)}</span></span>`).join('') || '<span class="muted small">keine Resultate</span>'}</div>
+      <div class="res">${rs.map(r => { const g = gained(r);
+        return `<span>${posBadge(r.pos, r.dnf)} ${esc(pById(r.pid).name)} <span class="muted small">${resPoints(r)}${r.start === 1 ? ' · Pole' : ''}${g ? ` · ${g > 0 ? '▲' + g : '▼' + (-g)}` : ''}</span></span>`; }).join('') || '<span class="muted small">keine Resultate</span>'}</div>
       ${aw ? `<div class="aw">${aw}</div>` : ''}</button>`; }).join('');
   const raced = ev.races.map(r => r.track);
   const plan = ev.tracks.map((t, i) => { const k = raced.indexOf(t); if (k >= 0) raced[k] = null;
@@ -673,14 +892,15 @@ function renderEvening(){
       <b>${(ev.fun[pid] && ev.fun[pid][c.id]) || 0}</b>
       <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="1" aria-label="${esc(c.name)} mehr">+</button></div></td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
   const dotd = eveningWinner(ev);
-  $('ev-body').innerHTML = `${ev.title ? `<p style="margin:0 0 12px;font-weight:700">${esc(ev.title)}</p>` : ''}
+  const evCh = ev.champId && champs.find(c => c.id === ev.champId);
+  $('ev-body').innerHTML = `${ev.title ? `<p style="margin:0 0 12px;font-weight:700">${esc(ev.title)}</p>` : ''}${evCh ? `<p class="small" style="margin:-4px 0 12px;color:var(--gold)">🏆 ${esc(evCh.name)}</p>` : ''}
     <button class="btn" data-act="new-race">＋ Rennen erfassen</button>
     <h2>Strecken des Abends</h2><div class="card">${plan || '<p class="muted small" style="margin:0">Noch keine Strecken festgelegt.</p>'}
       <div style="margin-top:10px"><button class="btn sec" data-act="edit-ev">Strecken bearbeiten</button></div></div>
     ${dotd ? `<div class="dotd">⭐ Fahrer des Abends<b>${pName(dotd.pid)} · ${dotd.pts} Pkt.</b></div>` : ''}
     ${ev.races.length ? `<h2>Abendwertung</h2>${stand}<h2>Rennen</h2>${races}` : '<div class="empty">Noch kein Rennen an diesem Abend.</div>'}
     ${fun ? `<h2>Spass</h2><div class="card">${fun}</div>` : ''}
-    ${ev.races.length ? '<button class="btn sec" data-act="share-pdf">PDF des Abends teilen</button>' : ''}`;
+    ${ev.races.length ? '<div class="sharerow"><button class="btn sec" data-act="share-img">Bild teilen</button><button class="btn sec" data-act="share-pdf">PDF teilen</button></div>' : ''}`;
 }
 function openEvening(id){ state.evId = id; renderEvening(); openSheet('sheet-ev'); }
 
@@ -694,6 +914,9 @@ function openEveningForm(id){
   state.evfPids = ev ? evPids(ev) : players.filter(p => !p.archived).map(p => p.id);
   state.evfTracks = ev ? ev.tracks.slice() : [];
   $('evf-del').hidden = !ev;
+  // Neuer Abend: Meisterschaft des letzten Abends vorschlagen
+  const last = sortedEvs(evenings).pop();
+  fillChampSelect(ev ? ev.champId : (last ? last.champId : ''));
   renderEvfPlayers(); renderEvfTracks();
   openSheet('sheet-evform');
 }
@@ -705,6 +928,10 @@ function renderEvfTracks(){
     : '<p class="muted small" style="margin:0">Noch keine Strecke gewählt.</p>';
   const all = [...new Set(settings.tracks.concat(state.evfTracks))].sort((a,b) => a.localeCompare(b, 'de'));
   $('evf-addtrack').innerHTML = '<option value="">＋ Strecke hinzufügen …</option>' + all.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+}
+function fillChampSelect(sel){
+  $('evf-champ').innerHTML = `<option value="">– keine –</option>${champs.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new">＋ Neue Meisterschaft …</option>`;
+  $('evf-champ').value = sel && champs.some(c => c.id === sel) ? sel : '';
 }
 function renderEvfPlayers(){
   const ev = state.evfId ? evenings.find(e => e.id === state.evfId) : null;
@@ -721,8 +948,9 @@ async function saveEveningForm(){
   const pids = state.evfPids.slice().sort((a,b) => order.indexOf(a) - order.indexOf(b));
   let ev;
   const tracks = state.evfTracks.slice();
-  if (state.evfId) { ev = evenings.find(e => e.id === state.evfId); ev.date = date; ev.title = $('evf-name').value.trim(); ev.pids = pids; ev.tracks = tracks; }
-  else { ev = normEv({date, title:$('evf-name').value.trim(), pids, tracks}); evenings.push(ev); }
+  const cv = $('evf-champ').value; const champId = cv && cv !== '__new' ? cv : null;
+  if (state.evfId) { ev = evenings.find(e => e.id === state.evfId); ev.date = date; ev.title = $('evf-name').value.trim(); ev.pids = pids; ev.tracks = tracks; ev.champId = champId; }
+  else { ev = normEv({date, title:$('evf-name').value.trim(), pids, tracks, champId}); evenings.push(ev); }
   await save('evenings');
   closeSheet('sheet-evform');
   renderAll();
@@ -753,41 +981,64 @@ function openRace(id){
   $('race-track').innerHTML = `<option value="" ${def ? '' : 'selected'}>– ohne Strecke –</option>` +
     (evT.length ? `<optgroup label="Strecken des Abends">${evT.map(opt).join('')}</optgroup><optgroup label="Weitere Strecken">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join(''));
   const pids = evPids(ev);
-  state.raceDnf = {};
+  state.raceDnf = {}; state.racePids = pids;
+  const posOpts = sel => { let o = '<option value="">–</option>'; for (let i = 1; i <= MAX_POS; i++) o += `<option value="${i}" ${sel === i ? 'selected' : ''}>P${i}</option>`; return o; };
   $('race-rows').innerHTML = pids.map(pid => { const r = race ? race.results.find(x => x.pid === pid) : null;
     state.raceDnf[pid] = !!(r && r.dnf);
-    let opts = '<option value="">– nicht gefahren –</option>'; for (let i = 1; i <= MAX_POS; i++) opts += `<option value="${i}" ${r && r.pos === i ? 'selected' : ''}>Platz ${i}</option>`;
     return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}</b><button class="dnfbtn ${r && r.dnf ? 'on' : ''}" data-act="dnf" data-pid="${pid}" id="rp-dnf-${pid}">Ausfall (DNF)</button></div>
-      <div class="rgrid"><div><small>Platz</small><select class="inp" id="rp-pos-${pid}" ${r && r.dnf ? 'disabled' : ''}>${opts}</select></div>
-      <div><small>Strafe (Sek.)</small><input class="inp" type="text" inputmode="decimal" id="rp-pen-${pid}" placeholder="0" value="${r && r.pen ? String(r.pen).replace('.', ',') : ''}" autocomplete="off"></div></div></div>`; }).join('');
+      <div class="rgrid3"><div><small>Start</small><select class="inp" id="rp-start-${pid}">${posOpts(r && r.start)}</select></div>
+      <div><small>Ziel</small><select class="inp" id="rp-pos-${pid}" ${r && r.dnf ? 'disabled' : ''}>${posOpts(r && r.pos)}</select></div>
+      <div><small>Strafe (s)</small><input class="inp" type="text" inputmode="decimal" id="rp-pen-${pid}" placeholder="0" value="${r && r.pen ? String(r.pen).replace('.', ',') : ''}" autocomplete="off"></div></div></div>`; }).join('');
   const aw = race ? race.awards : {};
   $('race-awards').innerHTML = AWARDS.map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" id="aw-${a.id}">
       <option value="">–</option>${pids.map(pid => `<option value="${pid}" ${aw[a.id] === pid ? 'selected' : ''}>${esc(pById(pid).name)}</option>`).join('')}</select></div>`).join('');
   updatePosOptions();
   openSheet('sheet-race');
 }
-/* Bereits vergebene Plätze in den anderen Auswahllisten sperren (DNF gibt den Platz frei) */
+/* Bereits vergebene Start- und Zielplätze in den anderen Auswahllisten sperren (DNF gibt den Zielplatz frei) */
 function updatePosOptions(){
-  const sels = [...document.querySelectorAll('#race-rows select[id^="rp-pos-"]')];
-  const taken = {};
-  sels.forEach(s => { const pid = s.id.slice(7); if (s.value && !state.raceDnf[pid]) taken[s.value] = pid; });
-  sels.forEach(s => { const pid = s.id.slice(7);
-    [...s.options].forEach(o => { if (!o.value) return; const by = taken[o.value]; const block = !!by && by !== pid;
-      o.disabled = block; o.textContent = 'Platz ' + o.value + (block ? ' – ' + pById(by).name : ''); }); });
+  ['pos', 'start'].forEach(kind => {
+    const pre = 'rp-' + kind + '-';
+    const sels = [...document.querySelectorAll(`#race-rows select[id^="${pre}"]`)];
+    const taken = {};
+    sels.forEach(s => { const pid = s.id.slice(pre.length); if (s.value && !(kind === 'pos' && state.raceDnf[pid])) taken[s.value] = pid; });
+    sels.forEach(s => { const pid = s.id.slice(pre.length);
+      [...s.options].forEach(o => { if (!o.value) return; const by = taken[o.value]; const block = !!by && by !== pid;
+        o.disabled = block; o.textContent = 'P' + o.value + (block ? ' – ' + pById(by).name : ''); }); });
+  });
+  renderQuick();
 }
+/* Schnelleingabe: Fahrer in Zielreihenfolge antippen → nächster freier Zielplatz */
+function renderQuick(){
+  const pids = state.racePids || [];
+  $('race-quick').innerHTML = pids.map(pid => { const s = $('rp-pos-' + pid); const dnf = state.raceDnf[pid];
+    const v = dnf ? 'DNF' : (s && s.value ? 'P' + s.value : '');
+    return `<button class="qchip ${v ? 'on' : ''}" data-act="quick" data-pid="${pid}"><span class="dot" style="background:${esc(pById(pid).color)}"></span>${esc(pById(pid).name)}${v ? `<b>${v}</b>` : ''}</button>`; }).join('');
+}
+function quickTap(pid){
+  const s = $('rp-pos-' + pid); if (!s) return;
+  if (state.raceDnf[pid]) { state.raceDnf[pid] = false; $('rp-dnf-' + pid).classList.remove('on'); s.disabled = false; s.value = ''; }
+  else if (s.value) s.value = '';
+  else { const used = new Set(state.racePids.filter(p => p !== pid && !state.raceDnf[p]).map(p => $('rp-pos-' + p).value).filter(Boolean).map(Number));
+    let n = 1; while (used.has(n)) n++; if (n <= MAX_POS) s.value = String(n); }
+  updatePosOptions();
+}
+function quickReset(){ (state.racePids || []).forEach(pid => { $('rp-pos-' + pid).value = ''; if (state.raceDnf[pid]) { state.raceDnf[pid] = false; $('rp-dnf-' + pid).classList.remove('on'); $('rp-pos-' + pid).disabled = false; } }); updatePosOptions(); }
 async function saveRace(){
   const ev = curEv(); if (!ev) return;
   const track = $('race-track').value.trim();
-  const results = []; const used = {}; let err = '';
+  const results = []; const used = {}, usedStart = {}; let err = '';
   document.querySelectorAll('#race-rows [id^="rp-pos-"]').forEach(sel => {
     const pid = sel.id.slice(7); const name = pById(pid).name;
     const dnf = !!state.raceDnf[pid];
     const pos = dnf ? null : (parseInt(sel.value, 10) || null);
+    const start = parseInt($('rp-start-' + pid).value, 10) || null;
+    if (start) { if (usedStart[start]) err = err || `Startplatz ${start} ist doppelt vergeben (${usedStart[start]} und ${name}).`; usedStart[start] = name; }
     const penStr = $('rp-pen-' + pid).value.trim(); let pen = 0;
     if (penStr) { pen = parseFloat(penStr.replace(',', '.')); if (isNaN(pen) || pen < 0) { err = err || `Strafe von ${name} ist keine Zahl.`; pen = 0; } }
     if (pos) { if (used[pos]) err = err || `Platz ${pos} ist doppelt vergeben (${used[pos]} und ${name}).`; used[pos] = name; }
-    if (pos || dnf) results.push({pid, pos, dnf, pen});
-    else if (pen) err = err || `${name} hat eine Strafe, aber keinen Platz. Platz wählen oder «Ausfall» antippen.`;
+    if (pos || dnf) results.push({pid, pos, dnf, pen, start});
+    else if (pen || start) err = err || `${name} hat einen Startplatz oder eine Strafe, aber keinen Zielplatz. Zielplatz wählen oder «Ausfall» antippen.`;
   });
   const awards = {}; AWARDS.forEach(a => { const v = $('aw-' + a.id).value; if (v) awards[a.id] = v; });
   if (err) { alert(err); return; }
@@ -913,11 +1164,23 @@ document.addEventListener('click', async e => {
     case 'open-race': openRace(id); break;
     case 'dnf': { const pid = b.dataset.pid; state.raceDnf[pid] = !state.raceDnf[pid]; b.classList.toggle('on', state.raceDnf[pid]); $('rp-pos-' + pid).disabled = state.raceDnf[pid]; updatePosOptions(); break; }
     case 'save-race': saveRace(); break;
+    case 'quick': quickTap(b.dataset.pid); break;
+    case 'quick-reset': quickReset(); break;
     case 'del-race': deleteRace(); break;
     case 'fun': { const ev = curEv(); const pid = b.dataset.pid, c = b.dataset.c;
       ev.fun[pid] = ev.fun[pid] || {}; ev.fun[pid][c] = Math.max(0, (ev.fun[pid][c] || 0) + Number(b.dataset.d));
       renderEvening(); await save('evenings'); renderStats(); break; }
     case 'share-pdf': sharePdf(); break;
+    case 'share-img': shareImage(); break;
+    case 'profile': openProfile(id); break;
+    case 'add-champ': { const inp = $('new-champ'); const v = inp.value.trim(); if (!v) { inp.focus(); break; }
+      if (champs.some(c => c.name.toLowerCase() === v.toLowerCase())) { alert('Diese Meisterschaft gibt es schon.'); break; }
+      champs.push({id:'ch_' + uid(), name:v}); await save('champs'); renderAll(); toast('Meisterschaft angelegt'); break; }
+    case 'del-champ': { const c = champs[+b.dataset.i]; if (!c) break;
+      if (!confirm(`Meisterschaft «${c.name}» entfernen? Die Abende bleiben erhalten, nur die Zuordnung fällt weg.`)) break;
+      champs.splice(+b.dataset.i, 1); evenings.forEach(e => { if (e.champId === c.id) e.champId = null; });
+      if (state.season === 'c:' + c.id) state.season = 'all';
+      await save('champs', 'evenings'); renderAll(); break; }
     case 'share-again': if (pendingShare) shareFile(pendingShare.f, pendingShare.onDone); break;
     case 'new-player': openPlayer(null); break;
     case 'edit-player': openPlayer(id); break;
@@ -935,7 +1198,19 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
-  if (t.id && t.id.startsWith('rp-pos-')) { updatePosOptions(); return; }
+  if (t.id && (t.id.startsWith('rp-pos-') || t.id.startsWith('rp-start-'))) { updatePosOptions(); return; }
+  if (t.id === 'evf-champ' && t.value === '__new') {
+    const name = (prompt('Name der neuen Meisterschaft:') || '').trim();
+    if (name) { let c = champs.find(x => x.name.toLowerCase() === name.toLowerCase());
+      if (!c) { c = {id:'ch_' + uid(), name}; champs.push(c); await save('champs'); }
+      fillChampSelect(c.id); } else fillChampSelect('');
+    return;
+  }
+  if (t.dataset && t.dataset.chi !== undefined) {
+    const i = +t.dataset.chi, v = t.value.trim();
+    if (!v || champs.some((x, k) => k !== i && x.name.toLowerCase() === v.toLowerCase())) { t.value = champs[i].name; if (v) alert('Diese Meisterschaft gibt es schon.'); return; }
+    champs[i].name = v; await save('champs'); renderWertung(); renderStats(); return;
+  }
   if (t.id === 'evf-addtrack') { if (t.value) { state.evfTracks.push(t.value); renderEvfTracks(); } return; }
   if (t.dataset && t.dataset.ti !== undefined) {
     const i = +t.dataset.ti, v = t.value.trim();
@@ -960,8 +1235,9 @@ window.addEventListener('load', () => { if ('serviceWorker' in navigator) naviga
 
 /* ---------- Start ---------- */
 (async function init(){
-  const [p, ev, s, lb] = await Promise.all([Storage.get('players'), Storage.get('evenings'), Storage.get('settings'), Storage.get('lastBackup')]);
+  const [p, ev, s, lb, ch] = await Promise.all([Storage.get('players'), Storage.get('evenings'), Storage.get('settings'), Storage.get('lastBackup'), Storage.get('champs')]);
   players = Array.isArray(p) ? p : [];
+  champs = Array.isArray(ch) ? ch : [];
   evenings = Array.isArray(ev) ? ev.map(normEv) : [];
   settings = normSettings(s);
   lastBackup = lb;

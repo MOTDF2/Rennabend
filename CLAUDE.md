@@ -26,7 +26,10 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 | `players` | `[{id, name, color, archived}]` – Fahrer mit Resultaten werden nur ausgeblendet, nie gelöscht |
 | `evenings` | `[{id, date 'YYYY-MM-DD', title, pids:[playerId], tracks:[Streckenname] (seit v2, Reihenfolge des Abends), races:[{id, track, results:[{pid, pos|null, dnf, pen Sek.}], awards:{dotd, overtakes, clean, fl, winner → pid} (seit v2)}], fun:{pid:{counterId:n}}, dotd: pid|null}]` |
 | `settings` | `{points:[…], backupDays, tracks:[…] (seit v2), counters:[{id, emoji, name}]}` – Defaults in `DEF_SETTINGS`, Bereinigung in `normSettings()`, neue Felder immer mit Default |
+| `champs` | `[{id:'ch_…', name}]` – benannte Meisterschaften (seit v4); Zuordnung über `ev.champId` |
 | `lastBackup` | ISO-Datum der letzten Sicherung |
+
+Seit v4 zusätzlich: `results[].start` (Startplatz 1–22 oder null), `ev.champId` (oder null).
 
 ## Fachregeln
 - Platz = Endergebnis im Rennen (nach Strafen), 1–22 (Lobby kann KI enthalten). Eindeutig pro Rennen (kein Platz doppelt).
@@ -35,7 +38,13 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 - Titel pro Rennen (`AWARDS`, Reihenfolge: Fahrer des Tages, Meiste Überholmanöver, Sauberster Fahrer, Schnellste Runde, Rennsieger): je ein Fahrer oder leer, manuell gewählt, geben **keine** Punkte. `AWARDS`-ids nie umbenennen.
 - Sieg = Titel «Rennsieger», sonst Platz 1 (`raceWinner()`). Podest = echte Platz 1–3.
 - Fahrer des Abends = automatisch, wer am Abend die meisten Punkte hat (Tiebreak Siege, dann bester Platz; `eveningWinner()`). Seit v3 keine manuelle Wahl mehr; das alte Feld `ev.dotd` bleibt in den Daten, wird aber nicht mehr verwendet. In der Wertung = Spalte 🏆.
-- Rennformular: Ein vergebener Platz ist in den anderen Auswahllisten gesperrt (`updatePosOptions()`, DNF gibt ihn frei); zusätzlich prüft `saveRace` auf doppelte Plätze.
+- Rennformular: pro Fahrer Start / Ziel / Strafe in einer Zeile. Vergebene Start- und Zielplätze sind in den anderen Auswahllisten gesperrt (`updatePosOptions()`, DNF gibt den Zielplatz frei); `saveRace` prüft zusätzlich auf Doppelte. Start ohne Zielplatz ist ein Fehler.
+- Schnelleingabe Zieleinlauf (seit v4): Fahrer-Chips in Zielreihenfolge antippen → nächster freier Zielplatz (`quickTap`); erneut tippen entfernt; bei DNF hebt der Tipp den Ausfall auf. «Zielplätze zurücksetzen».
+- Pole = Startplatz 1. Gutgemachte Plätze = Start − Ziel (nur ohne DNF, nur mit Startplatz; `gained()`).
+- Meisterschaften (seit v4): unter Fahrer & Mehr anlegen/umbenennen/entfernen (Entfernen löscht nur die Zuordnung). Im Abend-Formular wählbar, inkl. «＋ Neue …» per `prompt()`. Neuer Abend übernimmt die Meisterschaft des jüngsten Abends. Filter-Chips: Alle · 🏆 Meisterschaften (nur mit Abenden) · Saison Jahr; `state.season` = 'all' | '2026' | 'c:<id>'.
+- Fahrerprofil (seit v4, Sheet `sheet-profile`, aus Wertung-Zeile oder Fahrerliste): Kennzahlen, Formkurve (Zielplätze der letzten 10 Rennen), Erfolge, Strecken nach Ø Zielplatz (🟢 beste / 🔴 schlechteste), Duelle, Titel. Nutzt den aktuellen Filter; Erfolge immer gesamt.
+- Erfolge (`BADGES`, `computeBadges()`, ids nie umbenennen): Erster Sieg, Hattrick (3 Siege in Folge), Pole, Start-Ziel, Grand Slam (Pole + Sieg + Titel Schnellste Runde), Aufholjagd (≥10 Plätze), Perfekter Abend (alle Rennen, mind. 2), Seriensieger (3× in Folge Fahrer des Abends, gezählt über besuchte Abende), Podest-Abo (5 in Folge), 100/500 Punkte, Veteran (50 Rennen), Saubermann (5× Sauberster), Bruchpilot (3 DNF an einem Abend). Serien zählen nur Rennen, in denen der Fahrer mitfuhr.
+- Bild teilen (seit v4): `eveningImage()` zeichnet per Canvas ein PNG 1080 px breit (Fahrer des Abends, Abendwertung, Rennsieger pro Rennen), synchron via `toDataURL` → `File` → `shareFile()`.
 - PDF eines Abends (seit v3): eigener PDF-Writer (`PdfDoc`, Helvetica/WinAnsi, A4, mehrseitig, Emojis fallen weg), Inhalt: Fahrer des Abends, Abendwertung, Strecken, Rennen mit Titeln, Spass. Ausgabe über `shareFile()` (Teilen-Menü, Rückfall Download, bei abgelaufener Geste Sheet «Teilen»). Kein `window.print()`.
 - Strafsekunden werden nur gezählt (Statistik «Strafenkönig»), verändern den Platz nicht.
 - Spasszähler pro Abend und Fahrer, im Abend als kompakte Tabelle (Zeile = Fahrer, Spalte = Zähler, − / +); entfernte Zähler bleiben in den Daten, werden aber nicht mehr angezeigt.
@@ -52,6 +61,6 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 Rezept aus dem Skill app-handy-offline (Anhang A): fixe Kopf-/Fusszeile, Höhen per JS gemessen, Seite scrollt, Sheets auf `visualViewport`. `status-bar-style` = `default`.
 
 ## Offene Punkte / Ideen
-- Qualifying/Pole-Position erfassen
+- App-Vergleich 12.2026, noch offen: Abend als Datei an Kollegen weitergeben und importieren (ohne Server); Live-Sync wäre Cloud → Grundsatzentscheid; Telemetrie aus F1 25 in einer PWA nicht möglich (UDP).
 - Teams/Autos
 - CSV-Export
