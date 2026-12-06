@@ -2,8 +2,8 @@
 
 Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein Handy erfasst alles. Kein Login, keine Cloud, Daten nur auf dem Gerät (IndexedDB). Design dunkel, Akzent Rot `#FF3B30`.
 
-- Hosting: GitHub Pages (noch nicht eingerichtet – Vorschlag: öffentliches Repo `motdf2/Rennabend`, Branch `main`, Root)
-- Arbeitsordner: `D:\CLAUDE-CODE\f1-statistik`
+- Hosting: GitHub Pages (öffentliches Repo `MOTDF2/Rennabend`, Branch `main`, Root), URL: https://motdf2.github.io/Rennabend/
+- Arbeitsweise: Claude arbeitet in `D:\CLAUDE-CODE\f1-statistik` (Git-Arbeitskopie): vor Änderungen `git pull`, danach Commit (deutsch, mit Version) und `git push`. Commit-Identität: `motdf2 <motdf2@users.noreply.github.com>`. `gh` ist nicht installiert; Push läuft über die Git-Anmeldung.
 - Sprache: Deutsch (Schweiz, `ss` statt `ß`)
 
 ## Dateien
