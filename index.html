@@ -66,14 +66,16 @@ table.st{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .res span{display:inline-flex;align-items:center;gap:6px;font-size:14px}
 .racecard{display:block;width:100%;text-align:left;border:0}
 .racetitle{font-weight:700}
-.funrow{padding:10px 0;border-top:1px solid var(--line)}
-.funrow:first-child{border-top:0;padding-top:0}
-.counters{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:8px}
-.counter{display:flex;align-items:center;gap:6px}
-.counter b{min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
-.cbtn{width:34px;height:34px;border:0;border-radius:50%;background:var(--surface2);font-size:18px;line-height:1}
-.star{padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:none;font-size:13px;color:var(--muted)}
-.star.on{background:var(--gold);border-color:var(--gold);color:#000;font-weight:700}
+.funt{width:100%;border-collapse:collapse}
+.funt th{padding:0 2px 6px;font-size:18px;font-weight:400;text-align:center}
+.funt th span{display:block;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;margin:0 auto}
+.funt td{padding:5px 0;border-top:1px solid var(--line);text-align:center}
+.funt .n{text-align:left;white-space:nowrap;font-size:14px;max-width:84px;overflow:hidden;text-overflow:ellipsis;padding-right:4px}
+.cnt{display:inline-flex;align-items:center;gap:2px}
+.cnt b{min-width:16px;text-align:center;font-variant-numeric:tabular-nums}
+.cbtn{width:26px;height:26px;padding:0;border:0;border-radius:50%;background:var(--surface2);font-size:16px;line-height:1}
+.dotd{display:flex;flex-direction:column;gap:2px;margin:12px 0 0;padding:12px 14px;border:1px solid #5a4a12;border-radius:12px;background:#2a2410;font-size:13px;color:var(--gold)}
+.dotd b{display:flex;align-items:center;font-size:17px;color:var(--text)}
 .sheet{position:fixed;left:0;right:0;top:0;bottom:0;z-index:50;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;background:var(--bg);padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .sheet.top{z-index:60}
 .sheet.top2{z-index:70}
@@ -217,12 +219,12 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 <div class="sheet top2" id="sheet-share" hidden>
   <div class="sheet-head">
     <button class="hbtn l" data-act="close" data-sheet="sheet-share">Schliessen</button>
-    <h3>Sicherung</h3>
+    <h3>Teilen</h3>
     <span class="hbtn"></span>
   </div>
   <div class="sheet-body">
-    <p>Die Sicherungsdatei ist bereit. Tippe auf «Teilen» und wähle z. B. «In Dateien sichern».</p>
-    <button class="btn" data-act="export">Teilen</button>
+    <p>Die Datei ist bereit. Tippe auf «Teilen» und wähle z. B. WhatsApp, Mail oder «In Dateien sichern».</p>
+    <button class="btn" data-act="share-again">Teilen</button>
   </div>
 </div>
 
@@ -318,7 +320,7 @@ function eveningWinner(ev){ const st = eveningStandings(ev); return st[0] && st[
 function filteredEvs(){ return state.season === 'all' ? evenings : evenings.filter(e => e.date.startsWith(state.season)); }
 function aggregate(evs){
   const m = {};
-  const get = pid => m[pid] || (m[pid] = {pid, races:0, pts:0, wins:0, pod:0, dnf:0, posSum:0, posN:0, best:null, pen:0, evWins:0, evs:0, dotd:0, aw:{}, fun:{}});
+  const get = pid => m[pid] || (m[pid] = {pid, races:0, pts:0, wins:0, pod:0, dnf:0, posSum:0, posN:0, best:null, pen:0, evWins:0, evs:0, aw:{}, fun:{}});
   sortedEvs(evs).forEach(ev => {
     evPids(ev).forEach(pid => get(pid).evs++);
     ev.races.forEach(race => {
@@ -328,7 +330,6 @@ function aggregate(evs){
       const w = raceWinner(race); if (w) get(w).wins++;
       AWARDS.forEach(a => { const pid = race.awards[a.id]; if (pid) { const s = get(pid); s.aw[a.id] = (s.aw[a.id] || 0) + 1; } }); });
     const w = eveningWinner(ev); if (w) get(w.pid).evWins++;
-    if (ev.dotd) get(ev.dotd).dotd++;
     Object.entries(ev.fun || {}).forEach(([pid, c]) => { const s = get(pid); Object.entries(c).forEach(([k, v]) => s.fun[k] = (s.fun[k] || 0) + (Number(v) || 0)); });
   });
   return Object.values(m).sort((a,b) => b.pts - a.pts || b.wins - a.wins || b.pod - a.pod || a.pid.localeCompare(b.pid));
@@ -350,12 +351,105 @@ async function save(...keys){
 function markBackup(){ lastBackup = new Date().toISOString(); Storage.set('lastBackup', lastBackup); renderAll(); }
 function download(f){ const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
-function doExport(){
-  const f = backupFile; if (!f) return;
+/* Teilen-Menü (synchron im Tipp-Handler aufrufen); Rückfall Download. Bei abgelaufener Geste: Sheet mit zweitem Tipp. */
+let pendingShare = null;
+function shareFile(f, onDone){
+  pendingShare = {f, onDone};
   if (navigator.canShare && f instanceof File && navigator.canShare({files:[f]})) {
-    navigator.share({files:[f]}).then(() => { closeSheet('sheet-share'); markBackup(); toast('Sicherung erstellt'); })
-      .catch(e => { if (e.name === 'AbortError') return; if (e.name === 'NotAllowedError') { openSheet('sheet-share'); return; } download(f); markBackup(); });
-  } else { download(f); markBackup(); toast('Sicherung heruntergeladen'); }
+    navigator.share({files:[f]}).then(() => { closeSheet('sheet-share'); pendingShare = null; if (onDone) onDone(); })
+      .catch(e => { if (e.name === 'AbortError') return; if (e.name === 'NotAllowedError') { openSheet('sheet-share'); return; }
+        download(f); if (onDone) onDone(); });
+  } else { download(f); if (onDone) onDone(); }
+}
+function doExport(){ if (!backupFile) return; shareFile(backupFile, () => { markBackup(); toast('Sicherung erstellt'); }); }
+
+/* ---------- PDF (eigener Writer: Helvetica, WinAnsi, A4) ---------- */
+const PDF_MAP = {'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151};
+function pdfEnc(s){ let o = '';
+  for (const ch of String(s == null ? '' : s)) { const c = ch.codePointAt(0); let b = null;
+    if (c >= 32 && c < 127) b = c; else if (PDF_MAP[ch]) b = PDF_MAP[ch]; else if (c >= 160 && c <= 255) b = c;
+    if (b === null) continue;   // Emojis u. ä. fallen weg
+    const x = String.fromCharCode(b); o += (x === '(' || x === ')' || x === '\\') ? '\\' + x : x; }
+  return o.replace(/\s{2,}/g, ' '); }
+function rgb(hex){ const h = hex.replace('#', ''); return [0, 2, 4].map(i => (parseInt(h.substr(i, 2), 16) / 255).toFixed(3)).join(' '); }
+class PdfDoc {
+  constructor(){ this.pages = []; this.newPage(); }
+  newPage(){ this.cur = []; this.pages.push(this.cur); this.y = 790; }
+  ensure(h){ if (this.y - h < 60) { this.newPage(); this.y = 800; } }
+  text(x, y, s, size = 11, bold = false, color = '#111111'){ this.cur.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${rgb(color)} rg ${x} ${y} Td (${pdfEnc(s)}) Tj ET`); }
+  rect(x, y, w, h, color){ this.cur.push(`${rgb(color)} rg ${x} ${y} ${w} ${h} re f`); }
+  line(x1, y1, x2, y2, color = '#DDDDDD', w = 0.7){ this.cur.push(`${rgb(color)} RG ${w} w ${x1} ${y1} m ${x2} ${y2} l S`); }
+  build(footer){
+    const n = this.pages.length, objs = [];
+    objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    const kids = [];
+    this.pages.forEach((p, i) => { const po = 5 + 2 * i, co = 6 + 2 * i; kids.push(po + ' 0 R');
+      const s = p.concat([`BT /F1 8 Tf ${rgb('#888888')} rg 50 30 Td (${pdfEnc(footer + ' · Seite ' + (i + 1) + '/' + n)}) Tj ET`]).join('\n');
+      objs[po] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${co} 0 R >>`;
+      objs[co] = `<< /Length ${s.length} >>\nstream\n${s}\nendstream`; });
+    objs[2] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`;
+    let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const offs = [];
+    for (let i = 1; i < objs.length; i++) { offs[i] = out.length; out += `${i} 0 obj\n${objs[i]}\nendobj\n`; }
+    const xref = out.length;
+    out += `xref\n0 ${objs.length}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    out += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const bytes = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+    return bytes;
+  }
+}
+function eveningPdf(ev){
+  const d = new PdfDoc(), L = 50, R = 545, MUTED = '#777777', RED = '#E0322A';
+  const cut = (s, n) => { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const head = t => { d.ensure(60); d.y -= 30; d.text(L, d.y, t, 13, true); d.y -= 7; d.line(L, d.y, R, d.y, '#BBBBBB', 0.8); d.y -= 18; };
+  const dot = (x, y, pid) => d.rect(x, y - 1, 7, 7, pById(pid).color);
+  // Kopf
+  d.rect(L, d.y - 4, 6, 24, RED); d.text(L + 14, d.y, 'Rennabend', 22, true);
+  d.y -= 24; d.text(L, d.y, fmtDate(ev.date, true), 12, false, '#333333');
+  if (ev.title) { d.y -= 16; d.text(L, d.y, cut(ev.title, 80), 11, false, MUTED); }
+  const st = eveningStandings(ev), w = eveningWinner(ev);
+  if (w) { d.y -= 40; d.rect(L, d.y - 10, R - L, 34, '#FFF4CC'); d.rect(L, d.y - 10, 4, 34, '#E6B800');
+    d.text(L + 14, d.y + 9, 'FAHRER DES ABENDS', 8, true, '#8A6D00'); d.text(L + 14, d.y - 4, `${pById(w.pid).name} – ${w.pts} Punkte`, 13, true); }
+  // Abendwertung
+  head('Abendwertung');
+  const cols = [L, L + 40, 330, 400, 470];
+  ['Rang', 'Fahrer', 'Punkte', 'Siege', 'Rennen'].forEach((h, i) => d.text(cols[i], d.y, h, 8, true, MUTED)); d.y -= 16;
+  st.forEach((s, i) => { d.ensure(18); d.text(cols[0], d.y, (i + 1) + '.', 11, true); dot(cols[1], d.y, s.pid); d.text(cols[1] + 12, d.y, cut(pById(s.pid).name, 30), 11, i === 0);
+    d.text(cols[2], d.y, String(s.pts), 11, true); d.text(cols[3], d.y, String(s.wins), 11); d.text(cols[4], d.y, String(s.races), 11);
+    d.y -= 6; d.line(L, d.y, R, d.y, '#EEEEEE'); d.y -= 12; });
+  // Strecken
+  if (ev.tracks.length) { head('Strecken des Abends'); const raced = ev.races.map(r => r.track);
+    ev.tracks.forEach((t, i) => { d.ensure(16); const k = raced.indexOf(t); if (k >= 0) raced[k] = null;
+      d.text(L, d.y, `${i + 1}. ${cut(t, 50)}`, 11); d.text(330, d.y, k >= 0 ? 'gefahren' : 'nicht gefahren', 10, false, k >= 0 ? '#1E8E3E' : MUTED); d.y -= 16; }); }
+  // Rennen
+  head('Rennen');
+  ev.races.forEach((race, i) => {
+    const rs = race.results.filter(ran).sort((a,b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos));
+    const aws = AWARDS.filter(a => race.awards[a.id]);
+    d.ensure(26 + rs.length * 15 + Math.ceil(aws.length / 2) * 13);
+    d.text(L, d.y, `Rennen ${i + 1}${race.track ? ' – ' + cut(race.track, 50) : ''}`, 11.5, true, RED); d.y -= 16;
+    rs.forEach(r => { d.text(L + 4, d.y, r.dnf ? 'DNF' : 'P' + r.pos, 10, true, r.dnf ? '#B3261E' : '#111111'); dot(L + 40, d.y, r.pid);
+      d.text(L + 52, d.y, cut(pById(r.pid).name, 30), 10); d.text(330, d.y, resPoints(r) + ' Pkt.', 10);
+      if (r.pen) d.text(400, d.y, `Strafe ${String(r.pen).replace('.', ',')} s`, 9, false, MUTED); d.y -= 14; });
+    aws.forEach((a, k) => { const x = k % 2 ? 300 : L + 4; d.text(x, d.y, `${a.name}: ${cut(pById(race.awards[a.id]).name, 24)}`, 9, false, '#555555'); if (k % 2 || k === aws.length - 1) d.y -= 13; });
+    d.y -= 10; });
+  // Spass
+  const counters = settings.counters, pids = evPids(ev);
+  const any = pids.some(p => counters.some(c => ev.fun[p] && ev.fun[p][c.id]));
+  if (counters.length && any) { head('Spass');
+    const cw = Math.min(110, (R - 230) / counters.length);
+    counters.forEach((c, i) => d.text(230 + i * cw, d.y, cut(c.name, 16), 8, true, MUTED)); d.y -= 16;
+    pids.forEach(p => { d.ensure(16); dot(L, d.y, p); d.text(L + 12, d.y, cut(pById(p).name, 28), 10);
+      counters.forEach((c, i) => d.text(230 + i * cw, d.y, String((ev.fun[p] && ev.fun[p][c.id]) || 0), 10)); d.y -= 15; }); }
+  return d.build('Rennabend · ' + fmtDate(ev.date) + ' · erstellt ' + new Date().toLocaleDateString('de-CH'));
+}
+function sharePdf(){
+  const ev = curEv(); if (!ev) return;
+  let f; const name = `Rennabend-${ev.date}.pdf`;
+  try { f = new File([eveningPdf(ev)], name, {type:'application/pdf'}); }
+  catch(e){ console.error(e); alert('PDF konnte nicht erstellt werden.'); return; }
+  shareFile(f, null);
 }
 function doImport(file){
   const rd = new FileReader();
@@ -419,8 +513,8 @@ function renderWertung(){
   const evList = sortedEvs(evs).reverse().map(ev => { const w = eveningWinner(ev);
     return `<div class="fact"><span>${esc(fmtDate(ev.date))}</span><span class="v">${w ? pName(w.pid) + ' · ' + w.pts : '–'}</span></div>`; }).join('');
   el.innerHTML = seasonChips() + `<div class="card"><div class="tablewrap"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Podest</th><th>SR</th><th>Ø Pl.</th><th>DNF</th><th>🏆</th><th>Rennen</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="muted small" style="margin:10px 0 0">Siege = Titel «Rennsieger» (sonst Platz 1) · SR = schnellste Runde · 🏆 = Abendsiege · Ø Pl. ohne Ausfälle</p></div>
-    <h2>Abendsieger</h2><div class="card">${evList}</div>`;
+    <p class="muted small" style="margin:10px 0 0">Siege = Titel «Rennsieger» (sonst Platz 1) · SR = schnellste Runde · 🏆 = Fahrer des Abends (meiste Punkte am Abend) · Ø Pl. ohne Ausfälle</p></div>
+    <h2>⭐ Fahrer des Abends</h2><div class="card">${evList}</div>`;
 }
 
 /* ---------- Render: Statistik ---------- */
@@ -499,7 +593,7 @@ function renderStats(){
   const fun = settings.counters.map(c => { const s = agg.filter(x => x.fun[c.id] > 0).sort((a,b) => b.fun[c.id] - a.fun[c.id]);
     if (!s.length) return '';
     return `<div class="fact"><span>${esc(c.emoji)} ${esc(c.name)}</span><span class="v small">${s.map(x => `${esc(pById(x.pid).name)} ${x.fun[c.id]}`).join(' · ')}</span></div>`; }).join('');
-  const dotd = agg.filter(x => x.dotd > 0).sort((a,b) => b.dotd - a.dotd);
+  const dotd = agg.filter(x => x.evWins > 0).sort((a,b) => b.evWins - a.evWins);
   const fx = facts(evs, st);
   el.innerHTML = seasonChips() +
     `<h2>Punkteverlauf</h2><div class="card">${chartSvg(evs, st)}</div>
@@ -507,7 +601,7 @@ function renderStats(){
      <h2>Duelle (Head-to-Head)</h2><div class="card">${h2hTable(evs, pids)}</div>
      <h2>Titel</h2><div class="card">${titles}</div>
      <h2>Strecken</h2><div class="card">${trackList}</div>
-     <h2>Spasswertung</h2><div class="card">${fun || ''}${dotd.length ? `<div class="fact"><span>⭐ Fahrer des Abends</span><span class="v small">${dotd.map(x => `${esc(pById(x.pid).name)} ${x.dotd}`).join(' · ')}</span></div>` : ''}${!fun && !dotd.length ? '<p class="muted small">Noch nichts gezählt. Zähler findest du im jeweiligen Abend.</p>' : ''}</div>`;
+     <h2>Spasswertung</h2><div class="card">${fun || ''}${dotd.length ? `<div class="fact"><span>⭐ Fahrer des Abends</span><span class="v small">${dotd.map(x => `${esc(pById(x.pid).name)} ${x.evWins}`).join(' · ')}</span></div>` : ''}${!fun && !dotd.length ? '<p class="muted small">Noch nichts gezählt. Zähler findest du im jeweiligen Abend.</p>' : ''}</div>`;
 }
 
 /* ---------- Render: Fahrer & Mehr ---------- */
@@ -573,18 +667,20 @@ function renderEvening(){
   const plan = ev.tracks.map((t, i) => { const k = raced.indexOf(t); if (k >= 0) raced[k] = null;
     return `<div class="fact"><span><span class="tnum">${i + 1}.</span> ${esc(t)}</span><span class="v ${k >= 0 ? 'done' : 'muted'}">${k >= 0 ? '✓ gefahren' : 'offen'}</span></div>`; }).join('');
   const pids = evPids(ev);
-  const fun = pids.map(pid => `<div class="funrow"><div class="row"><b class="grow">${pName(pid)}</b>
-      <button class="star ${ev.dotd === pid ? 'on' : ''}" data-act="dotd" data-pid="${pid}">⭐ Fahrer des Abends</button></div>
-      <div class="counters">${settings.counters.map(c => `<span class="counter"><span title="${esc(c.name)}">${esc(c.emoji)}</span>
-        <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="-1" aria-label="${esc(c.name)} weniger">−</button>
-        <b>${(ev.fun[pid] && ev.fun[pid][c.id]) || 0}</b>
-        <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="1" aria-label="${esc(c.name)} mehr">+</button></span>`).join('')}</div></div>`).join('');
+  const fun = settings.counters.length ? `<table class="funt"><thead><tr><th class="n"></th>${settings.counters.map(c => `<th title="${esc(c.name)}">${esc(c.emoji)}<span>${esc(c.name)}</span></th>`).join('')}</tr></thead><tbody>${
+    pids.map(pid => `<tr><td class="n">${pName(pid)}</td>${settings.counters.map(c => `<td><div class="cnt">
+      <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="-1" aria-label="${esc(c.name)} weniger">−</button>
+      <b>${(ev.fun[pid] && ev.fun[pid][c.id]) || 0}</b>
+      <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="1" aria-label="${esc(c.name)} mehr">+</button></div></td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  const dotd = eveningWinner(ev);
   $('ev-body').innerHTML = `${ev.title ? `<p style="margin:0 0 12px;font-weight:700">${esc(ev.title)}</p>` : ''}
     <button class="btn" data-act="new-race">＋ Rennen erfassen</button>
     <h2>Strecken des Abends</h2><div class="card">${plan || '<p class="muted small" style="margin:0">Noch keine Strecken festgelegt.</p>'}
       <div style="margin-top:10px"><button class="btn sec" data-act="edit-ev">Strecken bearbeiten</button></div></div>
+    ${dotd ? `<div class="dotd">⭐ Fahrer des Abends<b>${pName(dotd.pid)} · ${dotd.pts} Pkt.</b></div>` : ''}
     ${ev.races.length ? `<h2>Abendwertung</h2>${stand}<h2>Rennen</h2>${races}` : '<div class="empty">Noch kein Rennen an diesem Abend.</div>'}
-    <h2>Spass &amp; Fahrer des Abends</h2><div class="card">${fun || '<p class="muted small">Keine Fahrer.</p>'}</div>`;
+    ${fun ? `<h2>Spass</h2><div class="card">${fun}</div>` : ''}
+    ${ev.races.length ? '<button class="btn sec" data-act="share-pdf">PDF des Abends teilen</button>' : ''}`;
 }
 function openEvening(id){ state.evId = id; renderEvening(); openSheet('sheet-ev'); }
 
@@ -667,7 +763,17 @@ function openRace(id){
   const aw = race ? race.awards : {};
   $('race-awards').innerHTML = AWARDS.map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" id="aw-${a.id}">
       <option value="">–</option>${pids.map(pid => `<option value="${pid}" ${aw[a.id] === pid ? 'selected' : ''}>${esc(pById(pid).name)}</option>`).join('')}</select></div>`).join('');
+  updatePosOptions();
   openSheet('sheet-race');
+}
+/* Bereits vergebene Plätze in den anderen Auswahllisten sperren (DNF gibt den Platz frei) */
+function updatePosOptions(){
+  const sels = [...document.querySelectorAll('#race-rows select[id^="rp-pos-"]')];
+  const taken = {};
+  sels.forEach(s => { const pid = s.id.slice(7); if (s.value && !state.raceDnf[pid]) taken[s.value] = pid; });
+  sels.forEach(s => { const pid = s.id.slice(7);
+    [...s.options].forEach(o => { if (!o.value) return; const by = taken[o.value]; const block = !!by && by !== pid;
+      o.disabled = block; o.textContent = 'Platz ' + o.value + (block ? ' – ' + pById(by).name : ''); }); });
 }
 async function saveRace(){
   const ev = curEv(); if (!ev) return;
@@ -805,13 +911,14 @@ document.addEventListener('click', async e => {
     case 'del-ev': deleteEvening(); break;
     case 'new-race': openRace(null); break;
     case 'open-race': openRace(id); break;
-    case 'dnf': { const pid = b.dataset.pid; state.raceDnf[pid] = !state.raceDnf[pid]; b.classList.toggle('on', state.raceDnf[pid]); $('rp-pos-' + pid).disabled = state.raceDnf[pid]; break; }
+    case 'dnf': { const pid = b.dataset.pid; state.raceDnf[pid] = !state.raceDnf[pid]; b.classList.toggle('on', state.raceDnf[pid]); $('rp-pos-' + pid).disabled = state.raceDnf[pid]; updatePosOptions(); break; }
     case 'save-race': saveRace(); break;
     case 'del-race': deleteRace(); break;
     case 'fun': { const ev = curEv(); const pid = b.dataset.pid, c = b.dataset.c;
       ev.fun[pid] = ev.fun[pid] || {}; ev.fun[pid][c] = Math.max(0, (ev.fun[pid][c] || 0) + Number(b.dataset.d));
       renderEvening(); await save('evenings'); renderStats(); break; }
-    case 'dotd': { const ev = curEv(); ev.dotd = ev.dotd === b.dataset.pid ? null : b.dataset.pid; renderEvening(); await save('evenings'); renderStats(); break; }
+    case 'share-pdf': sharePdf(); break;
+    case 'share-again': if (pendingShare) shareFile(pendingShare.f, pendingShare.onDone); break;
     case 'new-player': openPlayer(null); break;
     case 'edit-player': openPlayer(id); break;
     case 'color': state.plColor = b.dataset.c; renderSwatches(); break;
@@ -828,6 +935,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.id && t.id.startsWith('rp-pos-')) { updatePosOptions(); return; }
   if (t.id === 'evf-addtrack') { if (t.value) { state.evfTracks.push(t.value); renderEvfTracks(); } return; }
   if (t.dataset && t.dataset.ti !== undefined) {
     const i = +t.dataset.ti, v = t.value.trim();

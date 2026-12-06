@@ -34,13 +34,16 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 - Punkte: nur `settings.points[pos-1]`, DNF = 0. Kein Bonuspunkt. Punkte werden immer live berechnet → Änderungen am System wirken rückwirkend.
 - Titel pro Rennen (`AWARDS`, Reihenfolge: Fahrer des Tages, Meiste Überholmanöver, Sauberster Fahrer, Schnellste Runde, Rennsieger): je ein Fahrer oder leer, manuell gewählt, geben **keine** Punkte. `AWARDS`-ids nie umbenennen.
 - Sieg = Titel «Rennsieger», sonst Platz 1 (`raceWinner()`). Podest = echte Platz 1–3.
-- Abendsieger = meiste Punkte am Abend (Tiebreak Siege, dann bester Platz).
+- Fahrer des Abends = automatisch, wer am Abend die meisten Punkte hat (Tiebreak Siege, dann bester Platz; `eveningWinner()`). Seit v3 keine manuelle Wahl mehr; das alte Feld `ev.dotd` bleibt in den Daten, wird aber nicht mehr verwendet. In der Wertung = Spalte 🏆.
+- Rennformular: Ein vergebener Platz ist in den anderen Auswahllisten gesperrt (`updatePosOptions()`, DNF gibt ihn frei); zusätzlich prüft `saveRace` auf doppelte Plätze.
+- PDF eines Abends (seit v3): eigener PDF-Writer (`PdfDoc`, Helvetica/WinAnsi, A4, mehrseitig, Emojis fallen weg), Inhalt: Fahrer des Abends, Abendwertung, Strecken, Rennen mit Titeln, Spass. Ausgabe über `shareFile()` (Teilen-Menü, Rückfall Download, bei abgelaufener Geste Sheet «Teilen»). Kein `window.print()`.
 - Strafsekunden werden nur gezählt (Statistik «Strafenkönig»), verändern den Platz nicht.
-- Spasszähler pro Abend und Fahrer; entfernte Zähler bleiben in den Daten, werden aber nicht mehr angezeigt. «Fahrer des Abends» (Abend) existiert zusätzlich zum Titel «Fahrer des Tages» (Rennen).
+- Spasszähler pro Abend und Fahrer, im Abend als kompakte Tabelle (Zeile = Fahrer, Spalte = Zähler, − / +); entfernte Zähler bleiben in den Daten, werden aber nicht mehr angezeigt.
 - Strecken: Stammliste `settings.tracks` (Vorgabe `TRACKS`) unter Fahrer & Mehr, auf-/zuklappbar. Pro Abend `ev.tracks` in Reihenfolge (im Abend-Formular, ↑ und ✕). Beim neuen Rennen wird die erste noch nicht gefahrene Abend-Strecke vorgewählt; Auswahl = Abend-Strecken + übrige Stammliste. Umbenennen in der Stammliste ändert gefahrene Rennen nicht.
 
 ## Bewusst entfernt (nicht wieder einbauen)
 - v2: Rundenzeit pro Fahrer im Rennformular, Streckenrekorde, +1 Punkt für schnellste Runde und «nur Top 10». Alte Daten mit `lap` werden beim Laden in `awards.fl` übernommen (`normEv`).
+- v3: manuelle Wahl «Fahrer des Abends» (Stern-Knopf) – ist jetzt automatisch.
 
 ## Backup-Format
 `{app:'rennabend', version:1, exported, data:{players, evenings, settings}}`. Import prüft `app` und `version`, überspringt Abende ohne `id`/`date`/`races`, fragt vor dem Überschreiben. Export via `navigator.share({files})`, Rückfall Download; bei `NotAllowedError` Sheet «Sicherung» mit zweitem Tipp. Erinnerung auf der Startseite nach `backupDays` (14) Tagen.
@@ -49,7 +52,6 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 Rezept aus dem Skill app-handy-offline (Anhang A): fixe Kopf-/Fusszeile, Höhen per JS gemessen, Seite scrollt, Sheets auf `visualViewport`. `status-bar-style` = `default`.
 
 ## Offene Punkte / Ideen
-- Klären: «Fahrer des Abends» behalten oder zugunsten «Fahrer des Tages» entfernen?
 - Qualifying/Pole-Position erfassen
 - Teams/Autos
 - CSV-Export
