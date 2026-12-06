@@ -120,6 +120,12 @@ tr.tap:active td{background:var(--surface2)}
 .badge.off{opacity:.35}
 .sharerow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .sharerow .btn + .btn{margin-top:0}
+details.fold{margin-top:18px}
+details.fold > summary{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;list-style:none;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+details.fold > summary::-webkit-details-marker{display:none}
+details.fold > summary::after{content:'▾ aufklappen';font-size:11px;letter-spacing:0;text-transform:none;font-weight:600;color:var(--accent)}
+details.fold[open] > summary::after{content:'▴ zuklappen'}
+details.fold > .card{margin-top:4px}
 .linkbtn{margin-top:10px;padding:4px 0;border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline}
 .awrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .awrow:first-child{border-top:0;padding-top:0}
@@ -214,10 +220,13 @@ tr.tap:active td{background:var(--surface2)}
   <div class="sheet-body">
     <label class="f" for="race-track">Strecke</label>
     <select class="inp" id="race-track"></select>
-    <h2>Schnelleingabe Zieleinlauf</h2>
+    <details class="fold" id="fold-fun"><summary>Spass während dem Rennen</summary>
+      <div class="card" id="race-fun"></div>
+      <p class="muted small" style="margin:-4px 2px 0">Zählt für den ganzen Abend und wird sofort gespeichert – auch wenn du das Rennen abbrichst.</p></details>
+    <details class="fold" id="fold-quick"><summary>Schnelleingabe Zieleinlauf</summary>
     <div class="card"><p class="muted small" style="margin:0 0 10px">In Zielreihenfolge antippen – jeder bekommt den nächsten freien Platz. Nochmals tippen entfernt den Platz. Bei KI-Autos dazwischen den Platz unten anpassen.</p>
       <div class="qchips" id="race-quick"></div>
-      <button class="linkbtn" data-act="quick-reset">Zielplätze zurücksetzen</button></div>
+      <button class="linkbtn" data-act="quick-reset">Zielplätze zurücksetzen</button></div></details>
     <h2>Resultate</h2>
     <p class="muted small" style="margin:0 2px 10px">Start = Startplatz (optional, für Pole und gutgemachte Plätze). Ziel = Endergebnis nach Strafen. Ohne Zielplatz = nicht gefahren.</p>
     <div id="race-rows"></div>
@@ -885,12 +894,7 @@ function renderEvening(){
   const raced = ev.races.map(r => r.track);
   const plan = ev.tracks.map((t, i) => { const k = raced.indexOf(t); if (k >= 0) raced[k] = null;
     return `<div class="fact"><span><span class="tnum">${i + 1}.</span> ${esc(t)}</span><span class="v ${k >= 0 ? 'done' : 'muted'}">${k >= 0 ? '✓ gefahren' : 'offen'}</span></div>`; }).join('');
-  const pids = evPids(ev);
-  const fun = settings.counters.length ? `<table class="funt"><thead><tr><th class="n"></th>${settings.counters.map(c => `<th title="${esc(c.name)}">${esc(c.emoji)}<span>${esc(c.name)}</span></th>`).join('')}</tr></thead><tbody>${
-    pids.map(pid => `<tr><td class="n">${pName(pid)}</td>${settings.counters.map(c => `<td><div class="cnt">
-      <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="-1" aria-label="${esc(c.name)} weniger">−</button>
-      <b>${(ev.fun[pid] && ev.fun[pid][c.id]) || 0}</b>
-      <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="1" aria-label="${esc(c.name)} mehr">+</button></div></td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+  const fun = funTable(ev);
   const dotd = eveningWinner(ev);
   const evCh = ev.champId && champs.find(c => c.id === ev.champId);
   $('ev-body').innerHTML = `${ev.title ? `<p style="margin:0 0 12px;font-weight:700">${esc(ev.title)}</p>` : ''}${evCh ? `<p class="small" style="margin:-4px 0 12px;color:var(--gold)">🏆 ${esc(evCh.name)}</p>` : ''}
@@ -903,6 +907,16 @@ function renderEvening(){
     ${ev.races.length ? '<div class="sharerow"><button class="btn sec" data-act="share-img">Bild teilen</button><button class="btn sec" data-act="share-pdf">PDF teilen</button></div>' : ''}`;
 }
 function openEvening(id){ state.evId = id; renderEvening(); openSheet('sheet-ev'); }
+/* Spasszähler-Tabelle (pro Abend und Fahrer) – im Abend und im Rennformular */
+function funTable(ev){
+  if (!settings.counters.length) return '';
+  const pids = evPids(ev);
+  return `<table class="funt"><thead><tr><th class="n"></th>${settings.counters.map(c => `<th title="${esc(c.name)}">${esc(c.emoji)}<span>${esc(c.name)}</span></th>`).join('')}</tr></thead><tbody>${
+    pids.map(pid => `<tr><td class="n">${pName(pid)}</td>${settings.counters.map(c => `<td><div class="cnt">
+      <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="-1" aria-label="${esc(c.name)} weniger">−</button>
+      <b>${(ev.fun[pid] && ev.fun[pid][c.id]) || 0}</b>
+      <button class="cbtn" data-act="fun" data-pid="${pid}" data-c="${esc(c.id)}" data-d="1" aria-label="${esc(c.name)} mehr">+</button></div></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
 
 /* ---------- Abend-Formular ---------- */
 function openEveningForm(id){
@@ -993,6 +1007,10 @@ function openRace(id){
   $('race-awards').innerHTML = AWARDS.map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" id="aw-${a.id}">
       <option value="">–</option>${pids.map(pid => `<option value="${pid}" ${aw[a.id] === pid ? 'selected' : ''}>${esc(pById(pid).name)}</option>`).join('')}</select></div>`).join('');
   updatePosOptions();
+  $('race-fun').innerHTML = funTable(ev);
+  $('fold-fun').hidden = !settings.counters.length;
+  $('fold-fun').open = settings.foldFun !== false;
+  $('fold-quick').open = settings.foldQuick !== false;
   openSheet('sheet-race');
 }
 /* Bereits vergebene Start- und Zielplätze in den anderen Auswahllisten sperren (DNF gibt den Zielplatz frei) */
@@ -1169,7 +1187,8 @@ document.addEventListener('click', async e => {
     case 'del-race': deleteRace(); break;
     case 'fun': { const ev = curEv(); const pid = b.dataset.pid, c = b.dataset.c;
       ev.fun[pid] = ev.fun[pid] || {}; ev.fun[pid][c] = Math.max(0, (ev.fun[pid][c] || 0) + Number(b.dataset.d));
-      renderEvening(); await save('evenings'); renderStats(); break; }
+      renderEvening(); if (!$('sheet-race').hidden) $('race-fun').innerHTML = funTable(ev);
+      await save('evenings'); renderStats(); break; }
     case 'share-pdf': sharePdf(); break;
     case 'share-img': shareImage(); break;
     case 'profile': openProfile(id); break;
@@ -1223,7 +1242,12 @@ document.addEventListener('change', async e => {
     c[t.dataset.cf] = v; await save('settings'); renderStats();
   }
 });
-document.addEventListener('toggle', e => { if (e.target.id === 'tracks-box') state.tracksOpen = e.target.open; }, true);
+document.addEventListener('toggle', e => { const id = e.target.id;
+  if (id === 'tracks-box') state.tracksOpen = e.target.open;
+  // Auf-/Zugeklappt im Rennformular merken
+  const key = id === 'fold-quick' ? 'foldQuick' : id === 'fold-fun' ? 'foldFun' : null;
+  if (key && settings[key] !== e.target.open) { settings[key] = e.target.open; save('settings'); }
+}, true);
 $('import-file').addEventListener('change', e => { const f = e.target.files[0]; if (f) doImport(f); e.target.value = ''; });
 
 /* ---------- Version & Service Worker ---------- */

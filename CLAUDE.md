@@ -47,7 +47,9 @@ Seit v4 zusätzlich: `results[].start` (Startplatz 1–22 oder null), `ev.champI
 - Bild teilen (seit v4): `eveningImage()` zeichnet per Canvas ein PNG 1080 px breit (Fahrer des Abends, Abendwertung, Rennsieger pro Rennen), synchron via `toDataURL` → `File` → `shareFile()`.
 - PDF eines Abends (seit v3): eigener PDF-Writer (`PdfDoc`, Helvetica/WinAnsi, A4, mehrseitig, Emojis fallen weg), Inhalt: Fahrer des Abends, Abendwertung, Strecken, Rennen mit Titeln, Spass. Ausgabe über `shareFile()` (Teilen-Menü, Rückfall Download, bei abgelaufener Geste Sheet «Teilen»). Kein `window.print()`.
 - Strafsekunden werden nur gezählt (Statistik «Strafenkönig»), verändern den Platz nicht.
-- Spasszähler pro Abend und Fahrer, im Abend als kompakte Tabelle (Zeile = Fahrer, Spalte = Zähler, − / +); entfernte Zähler bleiben in den Daten, werden aber nicht mehr angezeigt.
+- Spasszähler pro Abend und Fahrer, im Abend als kompakte Tabelle (Zeile = Fahrer, Spalte = Zähler, − / +; `funTable(ev)`); entfernte Zähler bleiben in den Daten, werden aber nicht mehr angezeigt.
+- Seit v5 dieselbe Spass-Tabelle auch im Rennformular (Abschnitt «Spass während dem Rennen»): zählt auf den Abend (nicht pro Rennen), wird sofort gespeichert, bleibt auch bei «Abbrechen».
+- Rennformular-Abschnitte «Spass während dem Rennen» und «Schnelleingabe Zieleinlauf» sind auf-/zuklappbar (`<details class="fold">`); Zustand in `settings.foldFun` / `settings.foldQuick` (Default offen).
 - Strecken: Stammliste `settings.tracks` (Vorgabe `TRACKS`) unter Fahrer & Mehr, auf-/zuklappbar. Pro Abend `ev.tracks` in Reihenfolge (im Abend-Formular, ↑ und ✕). Beim neuen Rennen wird die erste noch nicht gefahrene Abend-Strecke vorgewählt; Auswahl = Abend-Strecken + übrige Stammliste. Umbenennen in der Stammliste ändert gefahrene Rennen nicht.
 
 ## Bewusst entfernt (nicht wieder einbauen)
