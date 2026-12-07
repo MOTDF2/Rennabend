@@ -1,5 +1,5 @@
 /* index.html/manifest/Navigationen network-first mit no-store, Icons cache-first.
-   Bei JEDER Auslieferung CACHE_NAME hochzÃ¤hlen. */
+   Bei JEDER Auslieferung CACHE_NAME hochzählen. */
 const CACHE_NAME = 'rennabend-v6';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
