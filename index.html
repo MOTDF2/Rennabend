@@ -157,6 +157,7 @@ details.fold > .card{margin-top:4px}
 .grpbtn{flex:none;max-width:46%;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface2);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trk td.n{max-width:118px;overflow:hidden;text-overflow:ellipsis}
 .trk th,.trk td{padding-left:3px;padding-right:3px;font-size:13px}
+.recap{border:1px solid #5a4a12;background:linear-gradient(135deg,#2a2410,var(--surface) 70%)}
 .tabpage{animation:fade .18s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 </style>
@@ -521,7 +522,7 @@ function cellPdf(d, col, y, c, size, bold, color){
   d.text(tx, y, s, size, bb, o.color || color);
 }
 const PDFB = {
-  h(d, b, k){ d.ensure(110); d.y -= 26;   // Titel nie allein unten auf der Seite d.rect(k.L, d.y - 2, 4, 14, k.RED); d.text(k.L + 11, d.y, pdfPlain(b.t).toUpperCase(), 11, true, '#1A1C22');
+  h(d, b, k){ d.ensure(110); /* Titel nie allein unten auf der Seite */ d.y -= 26; d.rect(k.L, d.y - 2, 4, 14, k.RED); d.text(k.L + 11, d.y, pdfPlain(b.t).toUpperCase(), 11, true, '#1A1C22');
     d.y -= 8; d.line(k.L, d.y, k.R, d.y, '#D5D7DC', 0.8); d.y -= 17; },
   p(d, b, k){ pdfWrap(b.t, 8.5, false, k.W).forEach(l => { d.ensure(14); d.text(k.L, d.y, l, 8.5, false, k.MUTED); d.y -= 12; }); d.y -= 2; },
   hero(d, b, k){ d.ensure(64); const top = d.y + 8; d.rect(k.L, top - 48, k.W, 48, '#FFF4CC'); d.rect(k.L, top - 48, 5, 48, '#E6B800');
@@ -711,6 +712,7 @@ function shareReport(what, fmt){
     if (what === 'evening') { const ev = curEv(); if (!ev) return; m = eveningModel(ev); name = 'Rennabend-' + ev.date; }
     else if (what === 'profile') { m = profileModel(state.profId); name = 'Fahrer-' + pById(state.profId).name + '-' + todayISO(); }
     else if (what === 'stats') { m = statsModel(); name = 'Statistik-' + todayISO(); }
+    else if (what === 'recap') { m = recapModel(); name = 'Saisonrückblick-' + filterLabel(); }
     else { m = wertungModel(); name = 'Wertung-' + todayISO(); }
     const bytes = fmt === 'pdf' ? reportPdf(m) : reportImage(m);
     f = new File([bytes], name.replace(/[^\p{L}\p{N}_-]+/gu, '-') + '.' + fmt, {type: fmt === 'pdf' ? 'application/pdf' : 'image/png'});
@@ -884,6 +886,8 @@ function renderStats(){
   const tracks = D.tracks.map(t => `<div class="fact"><span>${esc(t.name)} <span class="muted small">· ${t.races}×</span></span><span class="v small">${top3Html(t.top)}</span></div>`).join('');
   const fun = D.fun.map(f => `<div class="fact"><span>${esc(f.c.emoji)} ${esc(f.c.name)}</span><span class="v small">${top3Html(f.top)}</span></div>`).join('');
   el.innerHTML = seasonChips() +
+    `<div class="card recap"><div class="row"><span style="font-size:26px">🏆</span><div class="grow"><b>Saisonrückblick</b><div class="muted small">${esc(filterLabel())} · Champion, Endstand, Highlights, beste Strecken, Titel und Spass</div></div></div>
+      <div class="sharerow" style="margin-top:12px"><button class="btn" data-act="share" data-what="recap" data-fmt="png">Bild teilen</button><button class="btn sec" data-act="share" data-what="recap" data-fmt="pdf">PDF teilen</button></div></div>` +
     fold('st-chart', 'Punkteverlauf', chartSvg(evs, D.st)) +
     fold('st-rec', 'Rekorde (Ø pro Abend)', rec) +
     fold('st-duel', 'Duelle (Head-to-Head)', h2hTable(evs, D.pids)) +
@@ -914,6 +918,51 @@ function wertungModel(){
   const evRows = sortedEvs(evs).reverse().filter(ev => ev.races.length).map(ev => { const w = eveningWinner(ev); return {l:fmtDate(ev.date) + (ev.title ? ' · ' + ev.title : ''), v:w ? `${pById(w.pid).name} · ${w.pts} Pkt.` : '–', vpid:w ? w.pid : null}; });
   if (evRows.length) blocks.push({k:'h', t:'Fahrer des Abends'}, {k:'kv', rows:evRows});
   return {sub:'Wertung · ' + filterLabel(), meta:groupName(), foot:'Wertung', blocks};
+}
+/* Saisonrückblick (seit v7): Zusammenfassung des aktuellen Filters (Saison, Meisterschaft oder alle Abende) */
+function recapModel(){
+  const evs = filteredEvs().filter(e => e.races.length), D = statsData(evs), st = D.st, blocks = [];
+  const races = evs.reduce((a, e) => a + e.races.length, 0);
+  const tracks = trackData(evs).filter(t => t.name !== 'Ohne Strecke');
+  const sum = k => st.reduce((a, s) => a + (s[k] || 0), 0);
+  const champ = st[0];
+  if (champ) blocks.push({k:'hero', label:'Champion', pid:champ.pid, text:`${pById(champ.pid).name} · ${champ.pts} Punkte`});
+  const tiles = [[evs.length, 'Abende'], [races, 'Rennen'], [st.length, 'Fahrer'], [tracks.length, 'Strecken'], [sum('dnf'), 'Ausfälle'], [num(sum('pen')), 'Strafsekunden']];
+  settings.counters.forEach(c => { const t = D.all.reduce((a, s) => a + (s.fun[c.id] || 0), 0); if (t) tiles.push([t, c.name]); });
+  blocks.push({k:'tiles', items:tiles});
+  if (st.length) { const max = Math.max(1, st[0].pts);
+    blocks.push({k:'h', t:'Endstand'}, {k:'table', cols:[{t:'', w:.07}, {t:'Fahrer', w:.31}, {t:'', w:.22}, {t:'Punkte', w:.12, a:'r'}, {t:'Siege', w:.1, a:'r'}, {t:'FdA', w:.08, a:'r'}, {t:'Rennen', w:.1, a:'r'}],
+      rows:st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid, b:i === 0}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, s.wins, s.evWins, s.races])}); }
+  // Highlights
+  const hl = [];
+  const most = (l, fn, fmt) => { const b = st.map(s => ({pid:s.pid, n:fn(s)})).filter(x => x.n > 0).sort((a, b) => b.n - a.n)[0]; if (b) hl.push({l, v:`${pById(b.pid).name} · ${fmt ? fmt(b.n) : b.n}`, vpid:b.pid}); };
+  most('Meiste Siege', s => s.wins);
+  most('Meiste Poles', s => s.poles);
+  most('Meiste Male Fahrer des Abends', s => s.evWins);
+  let best = null; evs.forEach(ev => { const w = eveningWinner(ev); if (w && (!best || w.pts > best.pts)) best = {pid:w.pid, pts:w.pts, date:ev.date}; });
+  if (best) hl.push({l:'Bester Abend', v:`${pById(best.pid).name} · ${best.pts} Pkt. (${fmtDate(best.date)})`, vpid:best.pid});
+  most('Meiste Plätze gutgemacht', s => s.gain, v => '+' + v);
+  most('Bruchpilot (Ausfälle)', s => s.dnf);
+  most('Strafenkönig', s => s.pen, v => num(v) + ' s');
+  const kr = D.records.find(r => r.l === 'Konstantester Fahrer'); if (kr) hl.push({l:kr.l, v:`${pById(kr.pid).name} · ${kr.v}`, vpid:kr.pid});
+  const fav = tracks.slice().sort((a, b) => b.races - a.races || a.name.localeCompare(b.name, 'de'))[0];
+  if (fav) hl.push({l:'Meistgefahrene Strecke', v:`${fav.name} · ${fav.races}×`});
+  if (hl.length) blocks.push({k:'h', t:'Highlights'}, {k:'kv', rows:hl});
+  // Beste Strecke pro Fahrer (Ø Zielplatz)
+  const bt = st.map(s => { const tr = {};
+    evs.forEach(ev => ev.races.forEach(race => { const r = race.results.find(x => x.pid === s.pid); const name = (race.track || '').trim();
+      if (!r || !ran(r) || r.dnf || !name) return; const d = tr[name] || (tr[name] = {name, sum:0, n:0}); d.sum += r.pos; d.n++; }));
+    const b = Object.values(tr).sort((a, b) => a.sum / a.n - b.sum / b.n || b.n - a.n)[0];
+    return b ? {l:pById(s.pid).name, pid:s.pid, v:`${b.name} · Ø P${f1(b.sum / b.n)}`} : null; }).filter(Boolean);
+  if (bt.length) blocks.push({k:'h', t:'Beste Strecke pro Fahrer'}, {k:'kv', rows:bt});
+  // Titelsammler und Spass: jeweils die Nummer 1
+  const tt = D.titles.filter(t => t.top.length).map(t => ({l:t.e + ' ' + t.name, v:`${pById(t.top[0].pid).name} · ${t.top[0].n}×`, vpid:t.top[0].pid}));
+  if (tt.length) blocks.push({k:'h', t:'Titelsammler'}, {k:'kv', rows:tt});
+  const fn = D.fun.map(f => { const tot = D.all.reduce((a, s) => a + (s.fun[f.c.id] || 0), 0);
+    return {l:`${f.c.emoji} ${f.c.name} (gesamt ${tot})`, v:`${pById(f.top[0].pid).name} · ${f.top[0].n}`, vpid:f.top[0].pid}; });
+  if (fn.length) blocks.push({k:'h', t:'Spass-Champions'}, {k:'kv', rows:fn});
+  const span = evs.length ? `${fmtDate(sortedEvs(evs)[0].date)} – ${fmtDate(sortedEvs(evs).pop().date)}` : '';
+  return {sub:'Saisonrückblick · ' + filterLabel(), meta:[groupName(), span].filter(Boolean).join(' · '), foot:'Saisonrückblick', blocks};
 }
 function eveningModel(ev){
   const st = eveningStandings(ev), w = eveningWinner(ev), ch = ev.champId && champs.find(c => c.id === ev.champId);
