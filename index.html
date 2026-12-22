@@ -168,6 +168,10 @@ details.fold > .card{margin-top:4px}
 .fact .v{text-align:right;font-weight:700}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(var(--tabbar-h,70px) + 84px);z-index:90;padding:12px 16px;border-radius:12px;background:#E9E9EC;color:#111;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s}
 .toast.show{opacity:1}
+.notice{position:fixed;left:16px;right:16px;bottom:calc(var(--tabbar-h,70px) + 84px);z-index:95;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:12px;background:#E9E9EC;color:#111;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.notice span{flex:1;min-width:0}
+.notice button{flex:none;padding:9px 12px;border:0;border-radius:9px;background:#111;color:#fff;font-weight:700}
+.notice.err{z-index:96;background:#B3261E;color:#fff;font-size:14px}
 .hiddenfile{position:absolute;top:0;left:0;width:1px;height:1px;opacity:0}
 .grpbtn{flex:none;max-width:46%;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface2);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trk td.n{max-width:118px;overflow:hidden;text-overflow:ellipsis}
@@ -252,7 +256,7 @@ details.fold > .card{margin-top:4px}
       <p class="muted small" style="margin:0 2px 10px">Optional, für Pole und gutgemachte Plätze. DNF = Ausfall im Qualifying, der Startplatz bleibt wählbar.</p>
       <div id="race-qrows" class="two"></div>
     </div>
-    <div id="race-s2"><h2>Titel</h2><div class="card" id="race-awards"></div></div>
+    <div id="race-s2"><h2>Titel</h2><p class="muted small" style="margin:0 2px 10px">Der Rennsieger ergibt sich automatisch aus Platz 1.</p><div class="card" id="race-awards"></div></div>
     <div id="race-s3">
       <h2>Ziel und Strafe</h2>
       <p class="muted small" style="margin:0 2px 10px">Ziel = Endergebnis nach Strafen. DNF = Ausfall im Rennen.</p>
@@ -319,27 +323,36 @@ details.fold > .card{margin-top:4px}
 
 <input type="file" id="import-file" class="hiddenfile" accept=".json,application/json">
 <div class="toast" id="toast"></div>
+<div class="notice" id="undo" role="status" hidden><span id="undo-msg"></span><button data-act="undo">Rückgängig</button></div>
+<div class="notice err" id="saveerr" role="alert" hidden><span>Nicht gespeichert! Schliess die App nicht und versuche es nochmals oder teile eine Sicherung.</span><button data-act="retry-save">Nochmals</button><button data-act="export">Sichern</button></div>
 
 <script>
 'use strict';
 /* ---------- Speicher (IndexedDB) – Namen nie ändern ---------- */
 const IDB_NAME = 'rennabend-db', IDB_STORE = 'kv';
-const idbPromise = new Promise((resolve, reject) => {
+/* Verbindung bei Bedarf neu öffnen: iOS kappt sie manchmal, wenn die App im Hintergrund war */
+let dbP = null;
+function openDb(){ return dbP || (dbP = new Promise((resolve, reject) => {
   const req = indexedDB.open(IDB_NAME, 1);
   req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
-  req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
-});
+  req.onsuccess = () => { const db = req.result; db.onclose = () => { dbP = null; }; db.onversionchange = () => { db.close(); dbP = null; }; resolve(db); };
+  req.onerror = () => { dbP = null; reject(req.error); };
+})); }
+async function dbTry(fn){ try { return await fn(await openDb()); } catch(e){ console.warn('Speicher: neuer Versuch', e); dbP = null; return await fn(await openDb()); } }
 const Storage = {
-  async get(key){ try{ const db = await idbPromise; return await new Promise((res, rej) => {
-    const r = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
-    r.onsuccess = () => res(r.result !== undefined ? r.result : null); r.onerror = () => rej(r.error); });
-  }catch(e){ console.error('Storage get', e); return null; } },
-  async set(key, value){ try{ const db = await idbPromise; return await new Promise((res, rej) => {
-    const r = db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put(value, key);
-    r.onsuccess = () => res(true); r.onerror = () => rej(r.error); });
-  }catch(e){ console.error('Storage set', e); return false; } }
+  /* Lesen wirft bei Fehlern, damit «leer» nie mit «nicht lesbar» verwechselt wird */
+  getMany(keys){ return dbTry(db => new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, 'readonly'), out = {};
+    keys.forEach(k => { const r = tx.objectStore(IDB_STORE).get(k); r.onsuccess = () => { out[k] = r.result !== undefined ? r.result : null; }; });
+    tx.oncomplete = () => res(out); tx.onerror = tx.onabort = () => rej(tx.error); })); },
+  async get(key){ return (await Storage.getMany([key]))[key]; },
+  /* Alles in einer Transaktion: entweder ganz gespeichert oder gar nicht */
+  async setMany(obj){ try { await dbTry(db => new Promise((res, rej) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite'); Object.keys(obj).forEach(k => tx.objectStore(IDB_STORE).put(obj[k], k));
+    tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); })); return true;
+  } catch(e){ console.error('Speichern fehlgeschlagen', e); return false; } },
+  set(key, value){ return Storage.setMany({[key]:value}); }
 };
-
 /* ---------- Konstanten ---------- */
 const APP = 'rennabend';
 const TRACKS = ['Abu Dhabi','Austin','Baku','Bahrain','Barcelona','Budapest (Hungaroring)','Imola','Interlagos','Jeddah','Las Vegas','Lusail (Katar)','Melbourne','Mexiko-Stadt','Miami','Monaco','Montreal','Monza','Shanghai','Silverstone','Singapur','Spa-Francorchamps','Spielberg','Suzuka','Zandvoort'];
@@ -373,7 +386,7 @@ function fmtDate(iso, long){ const d = new Date(iso + 'T12:00:00'); if (isNaN(d)
 const num = n => Number(n).toLocaleString('de-CH');
 function pById(id){ return players.find(p => p.id === id) || {id, name:'?', color:'#888'}; }
 function pName(id){ const p = pById(id); return `<span class="dot" style="background:${esc(p.color)}"></span>${esc(p.name)}`; }
-function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg){ if (dirty.size) return; const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
 /* Gruppen: Abende und Meisterschaften gehören zu genau einer Gruppe (groupId). Fahrer sind global und
    seit v10 beliebig vielen Gruppen zugeordnet (groupIds). Aktive Gruppe = settings.groupId */
 const inG = x => x.groupId === settings.groupId;
@@ -411,22 +424,26 @@ function normSettings(s){ const o = Object.assign({}, DEF_SETTINGS, s || {});
 function sortedEvs(list){ return list.slice().sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); }
 
 /* ---------- Punkte & Auswertung ---------- */
-/* Rennsieger = Titel «Rennsieger», sonst wer Platz 1 hat */
-function raceWinner(race){ if (race.awards && race.awards.winner) return race.awards.winner;
-  const p1 = race.results.find(r => r.pos === 1 && !r.dnf); return p1 ? p1.pid : null; }
+/* Rennsieger = Platz 1 (seit v13 automatisch). Hat keiner von uns Platz 1 (KI-Sieg), gilt bei älteren Rennen der damals gewählte Titel. */
+function raceWinner(race){ const p1 = race.results.find(r => r.pos === 1 && !r.dnf); return p1 ? p1.pid : (race.awards && race.awards.winner) || null; }
+/* Titel einer Rennkarte; der Rennsieger steht schon als P1 da und erscheint nur, wenn er nicht auf Platz 1 ist */
+const raceAwards = race => AWARDS.map(a => ({a, pid:a.id === 'winner' ? (race.results.some(r => r.pos === 1 && !r.dnf) ? null : raceWinner(race)) : race.awards[a.id]})).filter(x => x.pid);
 function resPoints(r){ return (r.dnf || !r.pos) ? 0 : (Number(settings.points[r.pos - 1]) || 0); }
 const ran = r => !!(r.pos || r.dnf);
 /* Nur fertig erfasste Rennen zählen (race.open = zwischengespeichert, seit v9) */
 const racesOf = ev => ev.races.filter(r => !r.open);
 function evPids(ev){ const s = new Set(ev.pids); ev.races.forEach(r => r.results.forEach(x => s.add(x.pid))); return [...s]; }
+/* Sortiert und setzt rank; völlig Gleichstehende teilen sich den Platz (1, 1, 3) */
+function ranked(list, cmp){ list.sort(cmp); list.forEach((s, i) => { s.rank = i && cmp(list[i - 1], s) === 0 ? list[i - 1].rank : i + 1; }); return list; }
 function eveningStandings(ev){
   const m = {}; evPids(ev).forEach(pid => m[pid] = {pid, pts:0, wins:0, races:0, best:99});
   racesOf(ev).forEach(race => { const w = raceWinner(race); if (w && m[w]) m[w].wins++;
     race.results.forEach(r => { if (!ran(r)) return; const s = m[r.pid]; s.races++; s.pts += resPoints(r);
       if (r.pos && r.pos < s.best) s.best = r.pos; }); });
-  return Object.values(m).sort((a,b) => b.pts - a.pts || b.wins - a.wins || a.best - b.best);
+  return ranked(Object.values(m), (a,b) => b.pts - a.pts || b.wins - a.wins || a.best - b.best);
 }
-function eveningWinner(ev){ const st = eveningStandings(ev); return st[0] && st[0].pts > 0 ? st[0] : null; }
+/* Fahrer des Abends: bei völligem Gleichstand mehrere */
+const eveningWinners = ev => eveningStandings(ev).filter(s => s.rank === 1 && s.pts > 0);
 /* Filter: 'all', Jahr '2026' oder Meisterschaft 'c:<id>' */
 function filteredEvs(){ const s = state.season, evs = GE();
   if (s === 'all') return evs;
@@ -449,8 +466,8 @@ function aggregate(evs){
       const w = raceWinner(race); if (w) get(w).wins++;
       AWARDS.forEach(a => { const pid = race.awards[a.id]; if (pid) { const s = get(pid); s.aw[a.id] = (s.aw[a.id] || 0) + 1; } }); });
     racedHere.forEach(pid => get(pid).evRaced++);
-    const w = eveningWinner(ev); if (w) get(w.pid).evWins++;  });
-  return Object.values(m).sort((a,b) => b.pts - a.pts || b.wins - a.wins || b.pod - a.pod || a.pid.localeCompare(b.pid));
+    eveningWinners(ev).forEach(w => get(w.pid).evWins++);  });
+  return ranked(Object.values(m), (a,b) => b.pts - a.pts || b.wins - a.wins || b.pod - a.pod);
 }
 function years(){ return [...new Set(GE().map(e => e.date.slice(0,4)))].sort().reverse(); }
 
@@ -461,11 +478,26 @@ function prepareBackup(){
   try { backupFile = new File([JSON.stringify(data)], `rennabend-backup-${todayISO()}.json`, {type:'application/json'}); }
   catch(e){ backupFile = new Blob([JSON.stringify(data)], {type:'application/json'}); backupFile.name = `rennabend-backup-${todayISO()}.json`; }
 }
+/* Nicht gespeicherte Bereiche bleiben in dirty und werden beim nächsten Speichern nochmals versucht */
+const dirty = new Set(); let loadFailed = false;
 async function save(...keys){
-  const map = {players, evenings, settings, champs, groups};
-  await Promise.all(keys.map(k => Storage.set(k, map[k])));
-  prepareBackup();
+  if (loadFailed) return false;
+  hideUndo(); keys.forEach(k => dirty.add(k));
+  const map = {players, evenings, settings, champs, groups}, batch = [...dirty], obj = {};
+  batch.forEach(k => { obj[k] = map[k]; });
+  const ok = await Storage.setMany(obj);
+  batch.forEach(k => ok ? dirty.delete(k) : dirty.add(k));
+  prepareBackup(); $('saveerr').hidden = !dirty.size; if (dirty.size) $('toast').classList.remove('show');
+  return ok;
 }
+/* Rückgängig nach dem Löschen: Stand vor dem Löschen merken; das nächste Speichern macht ihn ungültig */
+const snapshot = () => JSON.stringify({players, evenings, settings, champs, groups});
+let undoSnap = null;
+function hideUndo(){ if (!undoSnap) return; undoSnap = null; $('undo').hidden = true; clearTimeout(hideUndo._t); }
+function offerUndo(msg, snap){ if (dirty.size) return; undoSnap = snap; $('undo-msg').textContent = msg; $('undo').hidden = false; clearTimeout(hideUndo._t); hideUndo._t = setTimeout(hideUndo, 8000); }
+async function doUndo(){ if (!undoSnap) return; const d = JSON.parse(undoSnap);
+  ({players, evenings, settings, champs, groups} = d);
+  await save('players', 'evenings', 'settings', 'champs', 'groups'); renderAll(); $('fab').hidden = state.tab !== 'abende' || !GP().some(p => !p.archived); toast('Wiederhergestellt'); }
 function markBackup(){ lastBackup = new Date().toISOString(); Storage.set('lastBackup', lastBackup); renderAll(); }
 function download(f){ const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
@@ -516,7 +548,9 @@ const IMGB = {
     return y - gap; },
   table(c, b, y){ const inner = c.W - 2 * c.P - 32, fs = b.cols.length > 7 ? 26 : 30, xs = colXs(b.cols, c.P + 16, inner);
     y += 46; b.cols.forEach((col, i) => imgCell(c, xs[i], y, col.t, 22, 600, '#8D919C')); y += 16;
-    b.rows.forEach(row => { c.round(c.P, y, c.W - 2 * c.P, 66, 16, '#1A1C22'); row.forEach((cell, i) => imgCell(c, xs[i], y + 44, cell, fs, 500, '#F3F3F5')); y += 76; });
+    // Duelltabelle: Schrift so weit verkleinern, dass auch bei vielen Fahrern nichts abgeschnitten wird
+    let ds = fs; if (b.duel) { const fits = s => { c.font(800, s); return b.rows.every(r => r.every((x, i) => !i || c.g.measureText(cellT(x)).width <= xs[i].w - 8)); }; while (ds > 12 && !fits(ds)) ds--; }
+    b.rows.forEach(row => { c.round(c.P, y, c.W - 2 * c.P, 66, 16, '#1A1C22'); row.forEach((cell, i) => imgCell(c, xs[i], y + 44, cell, b.duel && i ? ds : fs, 500, '#F3F3F5')); y += 76; });
     return y - 10; },
   kv(c, b, y){ const g = c.g, avail = c.W - 2 * c.P; y += 4;
     b.rows.forEach((r, i) => {
@@ -667,11 +701,11 @@ function renderAbende(){
   }
   const list = sortedEvs(evs).reverse();
   el.innerHTML = backupBanner() + list.map(ev => {
-    const w = eveningWinner(ev);
+    const w = eveningWinners(ev);
     return `<button class="card evcard" data-act="open-ev" data-id="${ev.id}"><div class="row">
       <div class="grow"><div class="evdate">${esc(fmtDate(ev.date))}</div>
       <div class="muted small">${ev.title ? esc(ev.title) + ' · ' : ''}${racesOf(ev).length} Rennen${ev.races.some(r => r.open) ? ' · <span class="tagopen">1 offen</span>' : ''} · ${evPids(ev).length} Fahrer</div></div>
-      ${w ? `<div class="evwin">🏆 ${esc(pById(w.pid).name)}<div class="muted small">${w.pts} Pkt.</div></div>` : ''}</div></button>`;
+      ${w.length ? `<div class="evwin">🏆 ${esc(namesOf(w.map(s => s.pid)))}<div class="muted small">${w[0].pts} Pkt.</div></div>` : ''}</div></button>`;
   }).join('') + '<div style="height:70px"></div>';
 }
 
@@ -745,15 +779,17 @@ function trackData(evs){
     const w = raceWinner(race); if (w) d.wins[w] = (d.wins[w] || 0) + 1; }));
   return Object.values(t).sort((a, b) => (a.name === 'Ohne Strecke') - (b.name === 'Ohne Strecke') || a.name.localeCompare(b.name, 'de'));
 }
-/* Rennsieger zählt wie «Siege»: ausgewählter Titel, sonst Platz 1 */
+/* Rennsieger zählt wie «Siege» */
 const titleCount = (s, id) => id === 'winner' ? s.wins : s.aw[id] || 0;
 /* Titel (Top 3 je Titel) und Strecken (Top 3 Siege, bester Fahrer nach Ø Zielplatz, Ø Strafsekunden pro Fahrer und Rennen) */
+/* Mindestwerte, damit ein Gast mit einem einzigen Rennen die Durchschnitte nicht anführt */
+const MIN_RACES = 5, MIN_TRACK = 2;
 function statsData(evs){
   const all = aggregate(evs), st = all.filter(s => s.races);
   const top = fn => top3(all.map(s => ({pid:s.pid, n:fn(s)})));
   const titles = AWARDS.map(a => ({e:a.emoji, name:a.name, top:top(s => titleCount(s, a.id))}));
   titles.push({e:'⭐', name:'Fahrer des Abends', top:top(s => s.evWins)});
-  const tracks = trackData(evs).map(t => { const f = Object.entries(t.fin).map(([pid, o]) => ({pid, n:-o.sum / o.n})), b = f.length ? bestOf(f) : null;
+  const tracks = trackData(evs).map(t => { const f = Object.entries(t.fin).filter(([, o]) => o.n >= MIN_TRACK).map(([pid, o]) => ({pid, n:-o.sum / o.n})), b = f.length ? bestOf(f) : null;
     return {name:t.name, races:t.races, top:top3(Object.entries(t.wins).map(([pid, n]) => ({pid, n}))), best:b && {pids:b.pids, avg:-b.n}, pen:t.starts ? t.pen / t.starts : 0}; });
   return {all, st, pids:st.map(s => s.pid), titles, tracks};
 }
@@ -791,18 +827,18 @@ function blocksHtml(blocks){
   flush(); return out;
 }
 /* Duelltabelle (App und Bild) */
-function duelBlock(evs, pids){ const w = h2hData(evs, pids);
-  return {k:'table', duel:true, cols:[{t:'', w:.3}].concat(pids.map(p => ({t:pById(p).name.slice(0, 4), s:pById(p).name.slice(0, 3), color:pById(p).color, w:.7 / pids.length, a:'c'}))),
+function duelBlock(evs, pids){ const w = h2hData(evs, pids), many = pids.length > 7, nw = many ? .2 : .3;
+  return {k:'table', duel:true, cols:[{t:'', w:nw}].concat(pids.map(p => ({t:pById(p).name.slice(0, many ? 3 : 4), s:pById(p).name.slice(0, 3), color:pById(p).color, w:(1 - nw) / pids.length, a:'c'}))),
     rows:pids.map(a => [{t:pById(a).name, pid:a}].concat(pids.map(b => a === b ? {t:'·', color:'#8D919C'} : {t:`${w[a][b]}:${w[b][a]}`, b:true, color:duelColor(w[a][b], w[b][a])})))}; }
 /* Rangliste (App und Bild) für den aktuellen Filter, seit v12 inkl. Saisonrückblick */
 function wertungModel(){
   const evs = filteredEvs().filter(e => racesOf(e).length), D = statsData(evs), st = D.st, pids = D.pids, blocks = [];
   const lead = st[0], sec = (key, t, ...b) => blocks.push({k:'h', key, t}, ...b);
-  if (lead) blocks.push({k:'hero', label:'Führend', pid:lead.pid, text:`${pById(lead.pid).name} · ${lead.pts} Punkte`});
+  if (lead) { const who = st.filter(s => s.rank === lead.rank).map(s => s.pid); blocks.push({k:'hero', label:'Führend', pid:onePid(who), text:`${namesOf(who)} · ${lead.pts} Punkte`}); }
   blocks.push({k:'tiles', items:[[st.length, 'Fahrer'], [evs.length, 'Abende'], [evs.reduce((a, e) => a + racesOf(e).length, 0), 'Rennen'], [st.reduce((a, s) => a + s.dnf, 0), 'Ausfälle']]});
   if (st.length) { const max = Math.max(1, lead.pts), r = 'r';
     sec('st-table', 'Rangliste', {k:'table', tap:pids, cols:[{t:'', w:.065}, {t:'Fahrer', w:.235}, {t:'', w:.1}, {t:'Pkt', w:.08, a:r}, {t:'Ø/R.', w:.085, a:r}, {t:'Siege', w:.08, a:r}, {t:'Pod.', w:.075, a:r}, {t:'Ø Pl.', w:.08, a:r}, {t:'Pole', w:.07, a:r, x:true}, {t:'DNF', w:.07, a:r, x:true}, {t:'R.', w:.06, a:r, x:true}],
-      rows:st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, avgS(s.pts, s.races), s.wins, s.pod, avgS(s.posSum, s.posN), s.poles, s.dnf, s.races])},
+      rows:st.map(s => [{rank:s.rank}, {t:pById(s.pid).name, pid:s.pid}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, avgS(s.pts, s.races), s.wins, s.pod, avgS(s.posSum, s.posN), s.poles, s.dnf, s.races])},
       {k:'p', t:'Ø/R. = Punkte pro gefahrenem Rennen · Pod. = Podestplätze · Ø Pl. = Ø Zielplatz ohne Ausfälle'});
     const ps = pointsSeries(evs, pids);
     sec('st-chart', 'Punkteverlauf', {k:'chart', svg:() => chartSvg(evs, st), xl:ps.xl, series:pids.map(p => ({name:`${pById(p).name} ${ps.cum[p]}`, color:pById(p).color, vals:ps.series[p]}))}); }
@@ -813,36 +849,38 @@ function wertungModel(){
   most('Meiste Poles', s => s.poles);
   most('Meiste Male Fahrer des Abends', s => s.evWins);
   // Bester Abend: unter den Abendsiegern der höchste Punkteschnitt pro Rennen
-  let best = null; evs.forEach(ev => { const w = eveningWinner(ev); if (w && w.races && (!best || w.pts / w.races > best.avg)) best = {pid:w.pid, avg:w.pts / w.races, date:ev.date}; });
-  if (best) add('Bester Abend', [best.pid], `Ø ${f1(best.avg)} Pkt./Rennen (${fmtDate(best.date)})`);
+  const nights = evs.flatMap(ev => eveningWinners(ev).filter(w => w.races).map(w => ({pid:w.pid, avg:w.pts / w.races, date:ev.date})));
+  if (nights.length) { const m = Math.max(...nights.map(x => x.avg)), top = nights.filter(x => Math.abs(x.avg - m) < 1e-9), days = [...new Set(top.map(x => x.date))];
+    add('Bester Abend', [...new Set(top.map(x => x.pid))], `Ø ${f1(m)} Pkt./Rennen (${days.length === 1 ? fmtDate(days[0]) : days.length + ' Abende'})`); }
   most('Meiste Plätze gutgemacht', s => s.gain, v => '+' + v);
-  most('Bruchpilot', s => s.dnf / s.races, v => `Ø ${f2(v)} Ausfälle/Rennen`);
-  most('Strafenkönig', s => s.pen / s.races, v => `Ø ${f1(v)} s/Rennen`);
+  most('Bruchpilot', s => s.races >= MIN_RACES ? s.dnf / s.races : 0, v => `Ø ${f2(v)} Ausfälle/Rennen`);
+  most('Strafenkönig', s => s.races >= MIN_RACES ? s.pen / s.races : 0, v => `Ø ${f1(v)} s/Rennen`);
   // Konstantester Fahrer: kleinste Standardabweichung der Zielplätze, mind. 3 Zielankünfte
   const sd = s => { const n = s.posList.length, m = s.posSum / n; return Math.sqrt(s.posList.reduce((a, p) => a + (p - m) ** 2, 0) / n); };
   const k = st.filter(s => s.posList.length >= 3).sort((a, b) => sd(a) - sd(b) || a.posSum / a.posN - b.posSum / b.posN)[0];
   if (k) add('Konstantester Fahrer', [k.pid], `Ø P${f1(k.posSum / k.posN)} ± ${f1(sd(k))}`);
-  if (hl.length) sec('st-high', 'Highlights', {k:'kv', rows:hl});
+  if (hl.length) sec('st-high', 'Highlights', {k:'kv', rows:hl}, {k:'p', t:`Bruchpilot und Strafenkönig ab ${MIN_RACES} gefahrenen Rennen, Konstantester Fahrer ab 3 Zielankünften`});
   sec('st-titles', 'Titel (Top 3)', {k:'top', rows:D.titles.map(t => ({l:t.e + ' ' + t.name, top:t.top}))});
   if (pids.length > 1) sec('st-duel', 'Duelle (jeder gegen jeden)', duelBlock(evs, pids), {k:'p', t:'Zeile gegen Spalte: wie oft vor dem anderen ins Ziel gekommen.'});
   if (D.tracks.length) sec('st-tracks', 'Strecken (Top 3 Rennsiege)', {k:'top', rows:D.tracks.map(t => ({l:`${t.name} · ${t.races}×`, top:t.top,
     s:[t.best ? `Bester Schnitt: ${namesOf(t.best.pids)} P${f1(t.best.avg)}` : '', `Ø Strafe ${f1(t.pen)} s`].filter(Boolean).join(' · ')}))},
-    {k:'p', t:'Bester Schnitt = tiefster Ø Zielplatz · Ø Strafe = Strafsekunden pro Fahrer und Rennen'});
+    {k:'p', t:'Bester Schnitt = tiefster Ø Zielplatz ab 2 Zielankünften · Ø Strafe = Strafsekunden pro Fahrer und Rennen'});
   const o = sortedEvs(evs), span = o.length ? `${fmtDate(o[0].date)} – ${fmtDate(o[o.length - 1].date)}` : '';
   return {sub:'Rangliste · ' + filterLabel(), meta:[groupName(), span].filter(Boolean).join(' · '), blocks};
 }
 /* Zeilen einer Rennkarte (Abend und Bild): Endposition, Fahrer, Qualifying-Platz */
 const raceRows = race => race.results.filter(ran).sort((a, b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos))
-  .map(r => ({pid:r.pid, pos:r.pos, dnf:r.dnf, p:r.dnf ? 'DNF' : 'P' + r.pos, q:(r.start ? 'Q' + r.start : r.qdnf ? 'Q' : '') + (r.qdnf ? ' DNF' : '')}));function eveningModel(ev){
-  const st = eveningStandings(ev), w = eveningWinner(ev), ch = ev.champId && champs.find(c => c.id === ev.champId);
+  .map(r => ({pid:r.pid, pos:r.pos, dnf:r.dnf, p:r.dnf ? 'DNF' : 'P' + r.pos, q:(r.start ? 'Q' + r.start : r.qdnf ? 'Q' : '') + (r.qdnf ? ' DNF' : '')}));
+function eveningModel(ev){
+  const st = eveningStandings(ev), w = eveningWinners(ev), ch = ev.champId && champs.find(c => c.id === ev.champId);
   const max = Math.max(1, ...st.map(s => s.pts)), blocks = [];
-  if (w) blocks.push({k:'hero', label:'Fahrer des Abends', pid:w.pid, text:`${pById(w.pid).name} · ${w.pts} Punkte`});
+  if (w.length) { const who = w.map(s => s.pid); blocks.push({k:'hero', label:'Fahrer des Abends', pid:onePid(who), text:`${namesOf(who)} · ${w[0].pts} Punkte`}); }
   if (racesOf(ev).length) {
     blocks.push({k:'h', t:'Abendwertung'}, {k:'table', cols:[{t:'', w:.07}, {t:'Fahrer', w:.36}, {t:'', w:.26}, {t:'Punkte', w:.11, a:'r'}, {t:'Siege', w:.1, a:'r'}, {t:'Rennen', w:.1, a:'r'}],
-      rows:st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid, b:i === 0}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, s.wins, s.races])});
+      rows:st.map(s => [{rank:s.rank}, {t:pById(s.pid).name, pid:s.pid, b:s.rank === 1}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, s.wins, s.races])});
     blocks.push({k:'h', t:'Rennen'});
-    racesOf(ev).forEach((race, i) => blocks.push({k:'race', title:`Rennen ${i + 1}${race.track ? ' – ' + race.track : ''}`, rows:raceRows(race),
-      aw:AWARDS.filter(a => race.awards[a.id]).map(a => `${a.name}: ${pById(race.awards[a.id]).name}`).join(' · ')}));  }
+    racesOf(ev).forEach(race => blocks.push({k:'race', title:`Rennen ${ev.races.indexOf(race) + 1}${race.track ? ' – ' + race.track : ''}`, rows:raceRows(race),
+      aw:raceAwards(race).map(x => `${x.a.name}: ${pById(x.pid).name}`).join(' · ')}));  }
   return {sub:fmtDate(ev.date, true) + (ev.title ? ' · ' + ev.title : ''), meta:[groupName(), ch ? 'Meisterschaft: ' + ch.name : ''].filter(Boolean).join(' · '), blocks};
 }
 
@@ -1026,24 +1064,24 @@ function renderEvening(){
   const st = eveningStandings(ev);
   const done = racesOf(ev), openR = ev.races.find(r => r.open);
   const stand = done.length ? `<div class="card"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Rennen</th></tr></thead><tbody>${
-    st.map((s, i) => `<tr><td class="n">${posBadge(i + 1)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td><td>${s.wins}</td><td>${s.races}</td></tr>`).join('')}</tbody></table></div>` : '';
+    st.map(s => `<tr><td class="n">${posBadge(s.rank)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td><td>${s.wins}</td><td>${s.races}</td></tr>`).join('')}</tbody></table></div>` : '';
   const races = ev.races.map((race, i) => {
     const rs = raceRows(race);
-    const aw = AWARDS.filter(a => race.awards[a.id]).map(a => `${a.emoji} ${esc(a.name)}: <b>${esc(pById(race.awards[a.id]).name)}</b>`).join('<br>');
+    const aw = raceAwards(race).map(x => `${x.a.emoji} ${esc(x.a.name)}: <b>${esc(pById(x.pid).name)}</b>`).join('<br>');
     return `<button class="card racecard ${race.open ? 'openrace' : ''}" data-act="open-race" data-id="${race.id}"><div class="row"><span class="racetitle grow">Rennen ${i + 1}${race.track ? ' · ' + esc(race.track) : ''}</span>${race.open ? '<span class="tagopen small">offen · fortsetzen ›</span>' : '<span class="muted small">Bearbeiten ›</span>'}</div>
       ${rs.length ? `<div class="racegrid" style="grid-template-rows:repeat(${Math.ceil(rs.length / 2)},auto)">${rs.map(r => `<div><span class="pos ${r.dnf ? 'dnf' : r.pos <= 3 ? 'p' + r.pos : ''}">${r.p}</span><span class="rn">${pName(r.pid)}</span><span class="q">${r.q}</span></div>`).join('')}</div>`
         : `<div class="res"><span class="muted small">${race.results.filter(r => r.start).sort((a, b) => a.start - b.start).map(r => `Start P${r.start} ${esc(pById(r.pid).name)}`).join(' · ') || 'Ziel noch nicht erfasst'}</span></div>`}      ${aw ? `<div class="aw">${aw}</div>` : ''}</button>`; }).join('');
   const raced = ev.races.map(r => r.track);
   const plan = ev.tracks.map((t, i) => { const k = raced.indexOf(t); const op = k >= 0 && ev.races[k].open; if (k >= 0) raced[k] = null;
     return `<div class="fact"><span><span class="tnum">${i + 1}.</span> ${esc(t)}</span><span class="v ${op ? 'tagopen' : k >= 0 ? 'done' : 'muted'}">${op ? 'läuft' : k >= 0 ? '✓ gefahren' : 'offen'}</span></div>`; }).join('');
-  const dotd = eveningWinner(ev);
+  const dotd = eveningWinners(ev);
   const evCh = ev.champId && champs.find(c => c.id === ev.champId);
   $('ev-body').innerHTML = `${ev.title ? `<p style="margin:0 0 12px;font-weight:700">${esc(ev.title)}</p>` : ''}${evCh ? `<p class="small" style="margin:-4px 0 12px;color:var(--gold)">🏆 ${esc(evCh.name)}</p>` : ''}
     ${openR ? `<button class="btn" data-act="open-race" data-id="${openR.id}">Rennen ${ev.races.indexOf(openR) + 1} fortsetzen</button>` : ''}
     <div class="actrow"><button class="btn ${openR ? 'sec' : ''}" data-act="new-race">＋ ${openR ? 'Weiteres Rennen' : 'Rennen erfassen'}</button>${done.length ? '<button class="btn sec" data-act="share" data-what="evening">Bild teilen</button>' : ''}</div>
     <h2>Strecken des Abends</h2><div class="card">${plan || '<p class="muted small" style="margin:0">Noch keine Strecken festgelegt.</p>'}
       <div style="margin-top:10px"><button class="btn sec" data-act="edit-ev">Strecken bearbeiten</button></div></div>
-    ${dotd ? `<div class="dotd">⭐ Fahrer des Abends<b>${pName(dotd.pid)} · ${dotd.pts} Pkt.</b></div>` : ''}
+    ${dotd.length ? `<div class="dotd">⭐ Fahrer des Abends<b><span>${dotd.map(s => pName(s.pid)).join(' &amp; ')} · ${dotd[0].pts} Pkt.</span></b></div>` : ''}
     ${ev.races.length ? `${stand ? `<h2>Abendwertung</h2>${stand}` : ''}<h2>Rennen</h2>${races}` : '<div class="empty">Noch kein Rennen an diesem Abend.</div>'}`;
 }
 function openEvening(id){ state.evId = id; renderEvening(); openSheet('sheet-ev'); }
@@ -1102,9 +1140,9 @@ async function saveEveningForm(){
 }
 async function deleteEvening(){
   const ev = evenings.find(e => e.id === state.evfId); if (!ev) return;
-  if (!confirm(`Abend vom ${fmtDate(ev.date)} mit ${ev.races.length} Rennen löschen? Das lässt sich nicht rückgängig machen.`)) return;
+  if (!confirm(`Abend vom ${fmtDate(ev.date)} mit ${ev.races.length} Rennen löschen?`)) return; const snap = snapshot();
   evenings = evenings.filter(e => e.id !== ev.id);
-  await save('evenings'); closeSheet('sheet-evform'); closeSheet('sheet-ev'); state.evId = null; renderAll(); toast('Abend gelöscht');
+  await save('evenings'); closeSheet('sheet-evform'); closeSheet('sheet-ev'); state.evId = null; renderAll(); offerUndo('Abend gelöscht', snap);
 }
 
 /* ---------- Rennen (seit v9 in drei Schritten: Qualifying → Titel → Ziel & Strafe) ----------
@@ -1132,18 +1170,27 @@ function openRace(id){
     res[pid] = r ? {start:r.start || null, qdnf:!!r.qdnf, pos:r.pos || null, dnf:!!r.dnf, pen:r.pen ? String(r.pen) : ''} : blankRes(); });
   const aw = race ? Object.assign({}, race.awards) : {};
   // Offenes Rennen dort fortsetzen, wo es weitergeht
-  state.rf = {pids, init:pids.slice(), res, aw, step: race && race.open ? (Object.keys(aw).length ? 3 : 2) : 1};
+  state.rf = {pids, init:pids.slice(), res, aw, step: race && race.open ? race.step || (Object.keys(aw).length ? 3 : 2) : 1, touched:false};
   $('fold-quick').open = settings.foldQuick !== false;
   renderRace();
   openSheet('sheet-race');
 }
 /* Änderungen bei «Wer fährt mit?» gelten auch für die nächsten Rennen, wenn es das neueste Rennen ist */
 const isNewestRace = () => { const ev = curEv(), r = curRace(); return !r || ev.races[ev.races.length - 1] === r; };
-function renderRace(){
-  const ev = curEv(), race = curRace(), f = state.rf; if (!ev || !f) return;
+function renderRaceHead(){ const ev = curEv(), race = curRace();
   $('race-title').textContent = 'Rennen ' + (race ? ev.races.indexOf(race) + 1 : ev.races.length + 1);
   $('race-del').hidden = !race;
-  $('race-close').textContent = race && race.open ? 'Schliessen' : 'Abbrechen';
+  $('race-close').textContent = race && race.open ? 'Schliessen' : 'Abbrechen'; }
+/* Jede Eingabe in einem neuen oder offenen Rennen wird kurz danach als offen gespeichert (seit v13) */
+let draftT = null;
+function touchRace(){ if (!state.rf) return; state.rf.touched = true; clearTimeout(draftT); draftT = isDraft() ? setTimeout(flushDraft, 250) : null; }
+async function flushDraft(){ clearTimeout(draftT); draftT = null; if (!state.rf || !state.rf.touched || !isDraft()) return;
+  await persistRace(raceResults(true), true, true); if (state.rf) renderRaceHead(); }
+function endRace(){ clearTimeout(draftT); draftT = null; state.rf = null; closeSheet('sheet-race'); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && draftT) flushDraft(); });
+function renderRace(){
+  const ev = curEv(), race = curRace(), f = state.rf; if (!ev || !f) return;
+  renderRaceHead();
   $('race-steps').innerHTML = RSTEPS.map((t, i) => `<button class="${f.step === i + 1 ? 'on' : ''}" data-act="race-step" data-n="${i + 1}"><b>${i + 1}</b>${esc(t)}</button>`).join('');
   [1, 2, 3].forEach(n => $('race-s' + n).hidden = n !== f.step); $('race-s1b').hidden = f.step !== 1;
   $('race-quickbox').hidden = f.step === 2;
@@ -1151,7 +1198,7 @@ function renderRace(){
   const list = players.filter(p => (pIn(p, settings.groupId) && !p.archived) || f.pids.includes(p.id) || ev.pids.includes(p.id));
   $('race-who').innerHTML = list.map(p => `<button class="qchip ${f.pids.includes(p.id) ? 'on' : ''}" data-act="race-who" data-pid="${p.id}">${pName(p.id)}</button>`).join('');
   $('race-whohint').textContent = isNewestRace() ? 'Kommt jemand später dazu oder geht früher: hier antippen. Gilt ab diesem Rennen, frühere Rennen bleiben unverändert.' : 'Gilt nur für dieses Rennen.';
-  $('race-awards').innerHTML = AWARDS.map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" data-raw="${a.id}" aria-label="${esc(a.name)}">
+  $('race-awards').innerHTML = AWARDS.filter(a => a.id !== 'winner').map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" data-raw="${a.id}" aria-label="${esc(a.name)}">
       <option value="">–</option>${f.pids.map(pid => `<option value="${pid}" ${f.aw[a.id] === pid ? 'selected' : ''}>${esc(pById(pid).name)}</option>`).join('')}</select></div>`).join('');
   renderRaceRows();
   $('race-nav').innerHTML = (f.step > 1 ? `<button class="btn sec" data-act="race-step" data-n="${f.step - 1}">‹ Zurück</button>` : '') +
@@ -1195,31 +1242,33 @@ function toggleWho(pid){
     const r = f.res[pid]; if ((r.pos || r.dnf) && !confirm(`${pById(pid).name} aus diesem Rennen entfernen? Das Resultat in diesem Rennen geht verloren.`)) return;
     f.pids.splice(i, 1); delete f.res[pid]; Object.keys(f.aw).forEach(k => { if (f.aw[k] === pid) delete f.aw[k]; });
   } else { f.pids.push(pid); f.res[pid] = blankRes(); }
+  touchRace();
   const order = players.map(p => p.id); f.pids.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   renderRace();
 }
 /* Formular → Resultate; meldet ungültige Eingaben und gibt dann null zurück */
-function raceResults(){
+function raceResults(quiet){
   const f = state.rf; let err = ''; const used = {start:{}, pos:{}};
   const results = f.pids.map(pid => { const r = f.res[pid], name = pById(pid).name;
-    const p = String(r.pen).trim(), pen = p ? Number(p.replace(',', '.')) : 0;
-    if (isNaN(pen) || pen < 0) err = err || `Strafe von ${name} ist keine Zahl.`;
+    const p = String(r.pen).trim(); let pen = p ? Number(p.replace(',', '.')) : 0;
+    if (!isFinite(pen) || pen < 0) { err = err || `Strafe von ${name} ist keine Zahl.`; pen = 0; }
     ['start', 'pos'].forEach(k => { const v = r[k]; if (!v) return; if (used[k][v]) err = err || `${k === 'start' ? 'Startplatz' : 'Platz'} ${v} ist doppelt vergeben (${used[k][v]} und ${name}).`; used[k][v] = name; });
     const o = {pid, pos:r.dnf ? null : r.pos, dnf:r.dnf, pen, start:r.start}; if (r.qdnf) o.qdnf = true; return o; });
-  if (err) { alert(err); return null; }
+  if (err && !quiet) { alert(err); return null; }
   return results;
 }
-async function persistRace(results, open){
+/* quiet = Zwischenspeichern während der Eingabe, ohne die Ansichten dahinter neu zu zeichnen */
+async function persistRace(results, open, quiet){
   const ev = curEv(), f = state.rf, newest = isNewestRace();
   let race = curRace();
   if (!race) { race = {id:uid()}; ev.races.push(race); state.raceId = race.id; }
   race.track = $('race-track').value.trim(); race.results = results; race.awards = Object.assign({}, f.aw);
-  if (open) race.open = true; else delete race.open;
+  if (open) { race.open = true; race.step = f.step; } else { delete race.open; delete race.step; }
   if (newest) { const add = f.pids.filter(p => !f.init.includes(p) && !ev.pids.includes(p)), gone = f.init.filter(p => !f.pids.includes(p));
     if (add.length || gone.length) { const order = players.map(p => p.id);
       ev.pids = ev.pids.filter(p => !gone.includes(p)).concat(add).sort((a, b) => order.indexOf(a) - order.indexOf(b)); } }
   f.init = f.pids.slice();
-  await save('evenings'); renderAll();
+  const ok = await save('evenings'); if (!quiet) renderAll(); return ok;
 }
 async function raceStep(n){
   const f = state.rf; if (n === f.step) return;
@@ -1227,25 +1276,27 @@ async function raceStep(n){
   f.step = n; renderRace(); $('sheet-race').scrollTop = 0;
 }
 async function closeRace(){
-  const r = curRace();
-  if (r && r.open) { const results = raceResults(); if (!results) return; await persistRace(results, true); }
-  closeSheet('sheet-race');
+  const f = state.rf; if (!f) { closeSheet('sheet-race'); return; }
+  if (isDraft()) { if (curRace() || f.touched) { const results = raceResults(); if (!results) return; await persistRace(results, true); toast('Zwischengespeichert'); } }
+  else if (f.touched && !confirm('Änderungen an diesem Rennen verwerfen?')) return;
+  endRace();
 }
 async function saveRace(){
   const results = raceResults(); if (!results) return;
   if (!results.some(ran)) {
     if (!isDraft()) { alert('Bitte mindestens für einen Fahrer einen Zielplatz oder «DNF» erfassen.'); return; }
-    await persistRace(results, true); closeSheet('sheet-race'); toast('Zwischengespeichert – Ziel später ergänzen'); return;
+    await persistRace(results, true); endRace(); toast('Zwischengespeichert – Ziel später ergänzen'); return;
   }
   const miss = results.filter(r => !ran(r)).map(r => pById(r.pid).name);
   if (miss.length) { alert(`Noch kein Zielplatz: ${miss.join(', ')}.\n\nZielplatz wählen, «DNF» antippen oder den Fahrer im Schritt «Qualifying» bei «Wer fährt mit?» abwählen.`); await raceStep(3); return; }
-  await persistRace(results, false); closeSheet('sheet-race'); toast('Rennen gespeichert');
+  await persistRace(results, false); endRace(); toast('Rennen gespeichert');
 }
 async function deleteRace(){
   const ev = curEv(); if (!ev || !state.raceId) return;
   if (!confirm('Dieses Rennen löschen?')) return;
+  clearTimeout(draftT); draftT = null; state.rf = null; const snap = snapshot();
   ev.races = ev.races.filter(r => r.id !== state.raceId); state.raceId = null;
-  await save('evenings'); closeSheet('sheet-race'); renderAll(); toast('Rennen gelöscht');
+  await save('evenings'); closeSheet('sheet-race'); renderAll(); offerUndo('Rennen gelöscht', snap);
 }
 
 /* ---------- Fahrer ---------- */
@@ -1281,8 +1332,8 @@ async function savePlayer(){
 async function archivePlayer(){ const p = players.find(x => x.id === state.plId); if (!p) return; p.archived = !p.archived;
   await save('players'); closeSheet('sheet-player'); renderAll(); setTab(state.tab); }
 async function deletePlayer(){ const p = players.find(x => x.id === state.plId); if (!p || playerUsed(p.id)) return;
-  if (!confirm(`${p.name} löschen?`)) return;
-  players = players.filter(x => x.id !== p.id); await save('players'); closeSheet('sheet-player'); renderAll(); setTab(state.tab); }
+  if (!confirm(`${p.name} löschen?`)) return; const snap = snapshot();
+  players = players.filter(x => x.id !== p.id); await save('players'); closeSheet('sheet-player'); renderAll(); setTab(state.tab); offerUndo('Fahrer gelöscht', snap); }
 
 /* ---------- Einstellungen ---------- */
 async function savePoints(){
@@ -1338,10 +1389,20 @@ document.addEventListener('focusout', e => {
 });
 
 /* ---------- Ereignisse ---------- */
+/* Speichern und Löschen läuft nie doppelt, auch nicht bei schnellem Doppeltipp */
+const ONCE = new Set(['save-evform', 'save-race', 'save-player', 'race-step', 'race-close', 'del-ev', 'del-race', 'del-player', 'del-champ', 'del-track', 'grp-del', 'grp-add', 'first-group', 'add-champ', 'add-track', 'merge', 'undo', 'retry-save']);
+let busy = false;
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
+  if (!ONCE.has(b.dataset.act)) { onAct(b); return; }
+  if (busy) return; busy = true; try { await onAct(b); } finally { busy = false; }
+});
+async function onAct(b){
   const a = b.dataset.act, id = b.dataset.id;
   switch (a) {
+    case 'undo': await doUndo(); break;
+    case 'retry-save': if (await save()) toast('Gespeichert'); break;
+    case 'reload': location.reload(); break;
     case 'tab': setTab(b.dataset.tab); break;
     case 'season': state.season = b.dataset.y; renderStats(); break;
     case 'view': state.view = b.dataset.v; renderStats(); window.scrollTo(0, 0); break;
@@ -1350,25 +1411,25 @@ document.addEventListener('click', async e => {
     case 'open-ev': openEvening(id); break;
     case 'edit-ev': openEveningForm(state.evId); break;
     case 'evf-toggle': { const i = state.evfPids.indexOf(id); if (i >= 0) state.evfPids.splice(i, 1); else state.evfPids.push(id); renderEvfPlayers(); break; }
-    case 'save-evform': saveEveningForm(); break;
+    case 'save-evform': await saveEveningForm(); break;
     case 'evf-track-del': state.evfTracks.splice(+b.dataset.i, 1); renderEvfTracks(); break;
     case 'evf-track-up': { const i = +b.dataset.i; if (i > 0) { const t = state.evfTracks; [t[i - 1], t[i]] = [t[i], t[i - 1]]; renderEvfTracks(); } break; }
     case 'add-track': { const inp = $('new-track'); const v = inp.value.trim(); if (!v) { inp.focus(); break; }
       if (settings.tracks.some(t => t.toLowerCase() === v.toLowerCase())) { alert('Diese Strecke gibt es schon.'); break; }
       settings.tracks.push(v); settings.tracks.sort((x, y) => x.localeCompare(y, 'de')); await save('settings'); renderMehr(); toast('Strecke hinzugefügt'); break; }
-    case 'del-track': { const t = settings.tracks[+b.dataset.i]; if (t && confirm(`Strecke «${t}» aus der Liste entfernen? Gefahrene Rennen bleiben erhalten.`)) { settings.tracks.splice(+b.dataset.i, 1); await save('settings'); renderMehr(); } break; }
-    case 'del-ev': deleteEvening(); break;
+    case 'del-track': { const t = settings.tracks[+b.dataset.i]; if (t && confirm(`Strecke «${t}» aus der Liste entfernen? Gefahrene Rennen bleiben erhalten.`)) { const snap = snapshot(); settings.tracks.splice(+b.dataset.i, 1); await save('settings'); renderMehr(); offerUndo('Strecke entfernt', snap); } break; }
+    case 'del-ev': await deleteEvening(); break;
     case 'new-race': openRace(null); break;
     case 'open-race': openRace(id); break;
-    case 'dnf': { const r = state.rf.res[b.dataset.pid]; r.dnf = !r.dnf; if (r.dnf) r.pos = null; renderRaceRows(); break; }
-    case 'qdnf': { const r = state.rf.res[b.dataset.pid]; r.qdnf = !r.qdnf; renderRaceRows(); break; }
+    case 'dnf': { const r = state.rf.res[b.dataset.pid]; r.dnf = !r.dnf; if (r.dnf) r.pos = null; renderRaceRows(); touchRace(); break; }
+    case 'qdnf': { const r = state.rf.res[b.dataset.pid]; r.qdnf = !r.qdnf; renderRaceRows(); touchRace(); break; }
     case 'race-who': toggleWho(b.dataset.pid); break;
-    case 'race-step': raceStep(+b.dataset.n); break;
-    case 'race-close': closeRace(); break;
-    case 'save-race': saveRace(); break;
-    case 'quick': quickTap(b.dataset.pid); break;
-    case 'quick-reset': quickReset(); break;
-    case 'del-race': deleteRace(); break;
+    case 'race-step': await raceStep(+b.dataset.n); break;
+    case 'race-close': await closeRace(); break;
+    case 'save-race': await saveRace(); break;
+    case 'quick': quickTap(b.dataset.pid); touchRace(); break;
+    case 'quick-reset': quickReset(); touchRace(); break;
+    case 'del-race': await deleteRace(); break;
     case 'share': shareReport(b.dataset.what); break;
     case 'profile': openProfile(id); break;
     case 'groups': renderGroups(); openSheet('sheet-groups'); break;
@@ -1377,42 +1438,43 @@ document.addEventListener('click', async e => {
     case 'first-group': await addGroup($('first-group').value, $('first-group')); break;
     case 'grp-del': { const g = groups.find(x => x.id === id); if (!g) break;
       if (evenings.some(e => e.groupId === id)) { alert(`Die Gruppe «${g.name}» hat noch Abende und kann nicht gelöscht werden.`); break; }
-      if (!confirm(`Gruppe «${g.name}» löschen? Die Fahrer bleiben erhalten.`)) break;
+      if (!confirm(`Gruppe «${g.name}» löschen? Die Fahrer bleiben erhalten.`)) break; const snap = snapshot();
       players.forEach(p => { p.groupIds = p.groupIds.filter(x => x !== id); });
       groups = groups.filter(x => x.id !== id); champs = champs.filter(c => c.groupId !== id);
       if (settings.groupId === id) settings.groupId = groups[0] ? groups[0].id : null;
       state.season = 'all'; await save('players', 'groups', 'champs', 'settings'); renderAll(); setTab(state.tab);
-      if (!groups.length) closeSheet('sheet-groups'); break; }
+      if (!groups.length) closeSheet('sheet-groups'); offerUndo('Gruppe gelöscht', snap); break; }
     case 'add-champ': { const inp = $('new-champ'); const v = inp.value.trim(); if (!v) { inp.focus(); break; }
       if (GC().some(c => c.name.toLowerCase() === v.toLowerCase())) { alert('Diese Meisterschaft gibt es schon.'); break; }
       champs.push({id:'ch_' + uid(), name:v, groupId:settings.groupId}); await save('champs'); renderAll(); toast('Meisterschaft angelegt'); break; }
     case 'del-champ': { const c = champs.find(x => x.id === id); if (!c) break;
-      if (!confirm(`Meisterschaft «${c.name}» entfernen? Die Abende bleiben erhalten, nur die Zuordnung fällt weg.`)) break;
+      if (!confirm(`Meisterschaft «${c.name}» entfernen? Die Abende bleiben erhalten, nur die Zuordnung fällt weg.`)) break; const snap = snapshot();
       champs = champs.filter(x => x.id !== id); evenings.forEach(e => { if (e.champId === c.id) e.champId = null; });
       if (state.season === 'c:' + c.id) state.season = 'all';
-      await save('champs', 'evenings'); renderAll(); break; }
+      await save('champs', 'evenings'); renderAll(); offerUndo('Meisterschaft entfernt', snap); break; }
     case 'share-again': if (pendingShare) shareFile(pendingShare.f, pendingShare.onDone); break;
     case 'new-player': openPlayer(null, b.dataset.gid); break;
     case 'pl-group': { const i = state.plGroups.indexOf(id); if (i >= 0) state.plGroups.splice(i, 1); else state.plGroups.push(id); renderPlGroups(); break; }
     case 'grp-players': state.gpId = id; renderGroupPlayers(); openSheet('sheet-gp'); break;
     case 'gp-toggle': { const p = players.find(x => x.id === id); if (!p) break; const i = p.groupIds.indexOf(state.gpId);
       if (i >= 0) p.groupIds.splice(i, 1); else p.groupIds.push(state.gpId); await save('players'); renderAll(); $('fab').hidden = state.tab !== 'abende' || !GP().some(x => !x.archived); break; }
-    case 'merge': mergePlayers(id); break;
+    case 'merge': await mergePlayers(id); break;
     case 'edit-player': openPlayer(id); break;
     case 'color': state.plColor = b.dataset.c; renderSwatches(); break;
-    case 'save-player': savePlayer(); break;
+    case 'save-player': await savePlayer(); break;
     case 'archive-player': archivePlayer(); break;
-    case 'del-player': deletePlayer(); break;
+    case 'del-player': await deletePlayer(); break;
     case 'save-points': savePoints(); break;
     case 'reset-points': settings.points = DEF_SETTINGS.points.slice(); await save('settings'); renderAll(); toast('Offizielles F1-System gesetzt'); break;
     case 'export': doExport(); break;
     case 'import': $('import-file').click(); break;
   }
-});
+}
 document.addEventListener('change', async e => {
   const t = e.target;
-  if (t.dataset.rk) { state.rf.res[t.dataset.pid][t.dataset.rk] = parseInt(t.value, 10) || null; renderRaceRows(); return; }
-  if (t.dataset.raw) { if (t.value) state.rf.aw[t.dataset.raw] = t.value; else delete state.rf.aw[t.dataset.raw]; return; }
+  if (t.dataset.rk) { state.rf.res[t.dataset.pid][t.dataset.rk] = parseInt(t.value, 10) || null; renderRaceRows(); touchRace(); return; }
+  if (t.id === 'race-track') { touchRace(); return; }
+  if (t.dataset.raw) { if (t.value) state.rf.aw[t.dataset.raw] = t.value; else delete state.rf.aw[t.dataset.raw]; touchRace(); return; }
   if (t.id === 'evf-champ' && t.value === '__new') {
     const name = (prompt('Name der neuen Meisterschaft:') || '').trim();
     if (name) { let c = GC().find(x => x.name.toLowerCase() === name.toLowerCase());
@@ -1437,7 +1499,7 @@ document.addEventListener('change', async e => {
     settings.tracks[i] = v; await save('settings'); return;
   }
 });
-document.addEventListener('input', e => { const p = e.target.dataset && e.target.dataset.rpen; if (p) state.rf.res[p].pen = e.target.value; });
+document.addEventListener('input', e => { const p = e.target.dataset && e.target.dataset.rpen; if (p && state.rf) { state.rf.res[p].pen = e.target.value; touchRace(); } });
 document.addEventListener('toggle', e => { const id = e.target.id;
   if (id === 'tracks-box') state.tracksOpen = e.target.open;
   // Auf-/Zugeklappt im Rennformular merken
@@ -1458,16 +1520,23 @@ window.addEventListener('load', () => { if ('serviceWorker' in navigator) naviga
 
 /* ---------- Start ---------- */
 (async function init(){
-  const [p, ev, s, lb, ch, gr] = await Promise.all([Storage.get('players'), Storage.get('evenings'), Storage.get('settings'), Storage.get('lastBackup'), Storage.get('champs'), Storage.get('groups')]);
-  players = Array.isArray(p) ? p : [];
-  champs = Array.isArray(ch) ? ch : [];
-  evenings = Array.isArray(ev) ? ev.map(normEv) : [];
-  settings = normSettings(s);
-  groups = Array.isArray(gr) ? gr : [];
-  lastBackup = lb;
+  let d;
+  try { d = await Storage.getMany(['players', 'evenings', 'settings', 'lastBackup', 'champs', 'groups']); }
+  catch(e){ console.error('Laden fehlgeschlagen', e); loadFailed = true; settings = normSettings(null);
+    $('fab').hidden = true; document.querySelector('nav.tabbar').hidden = true;
+    $('tab-abende').innerHTML = '<div class="empty"><b>Daten konnten nicht gelesen werden</b>Deine Daten sind nicht gelöscht, das iPhone gibt sie gerade nicht frei. Schliess die App ganz und öffne sie neu. Hilft das nicht, starte das iPhone neu.</div><button class="btn" data-act="reload">Nochmals versuchen</button>';
+    return; }
+  players = Array.isArray(d.players) ? d.players : [];
+  champs = Array.isArray(d.champs) ? d.champs : [];
+  evenings = Array.isArray(d.evenings) ? d.evenings.map(normEv) : [];
+  settings = normSettings(d.settings);
+  groups = Array.isArray(d.groups) ? d.groups : [];
+  lastBackup = d.lastBackup;
   if (ensureGroups()) await save('players', 'evenings', 'champs', 'settings', 'groups');   // v6: bestehende Daten → Gruppe «Meine Runde»
   prepareBackup();
   renderAll(); setTab('abende'); measureBars();
+  // Browser bitten, die Daten bei Platzmangel nicht zu löschen
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 })();
 </script>
 </body>
