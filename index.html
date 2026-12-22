@@ -124,9 +124,17 @@ tr.tap:active td{background:var(--surface2)}
 .navrow .sec{flex:0 0 38%}
 .openrace{border:1px solid #5a4a12}
 .tagopen{color:var(--gold);font-weight:600}
-.sharerow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
-.sharerow .btn + .btn{margin-top:0}
-details.fold{margin-top:18px}
+.actrow{display:flex;gap:10px}
+.btn + .actrow{margin-top:10px}
+.actrow .btn{flex:1.5;padding-left:8px;padding-right:8px;white-space:nowrap}
+.actrow .btn + .btn{flex:1;margin-top:0}
+.racegrid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px 16px;margin-top:10px;font-size:14px}
+.racegrid > div{display:flex;align-items:center;gap:7px;min-width:0}
+.racegrid .pos{flex:none;min-width:34px}
+.racegrid .rn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.racegrid .q{flex:none;color:#64D2FF;font-size:13px;font-weight:600}
+.tiles.four{grid-template-columns:repeat(4,1fr)}
+.minibar{height:4px;margin-top:5px;border-radius:2px}details.fold{margin-top:18px}
 details.fold > summary{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;list-style:none;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 details.fold > summary::-webkit-details-marker{display:none}
 details.fold > summary::after{content:'▾ aufklappen';font-size:11px;letter-spacing:0;text-transform:none;font-weight:600;color:var(--accent)}
@@ -151,7 +159,7 @@ details.fold > .card{margin-top:4px}
 .li .act,.card .act{flex:none;white-space:nowrap;padding:6px 12px;border:0;border-radius:8px;background:var(--surface2);font-size:14px}
 .h2h td,.h2h th{text-align:center}
 .h2h td.n{text-align:left}
-.h2h .w{color:var(--ok);font-weight:700}.h2h .l{color:#ff8a80}
+.h2h td{font-weight:600}.h2h td.n{font-weight:400}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px}
 .legend span{display:inline-flex;align-items:center}
 .fact{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
@@ -297,16 +305,6 @@ details.fold > .card{margin-top:4px}
 </div>
 
 <!-- Teilen: Ansicht oder Saisonrückblick -->
-<div class="sheet top" id="sheet-pick" hidden>
-  <div class="sheet-head">
-    <button class="hbtn l" data-act="close" data-sheet="sheet-pick">Schliessen</button>
-    <h3>Teilen</h3>
-    <span class="hbtn"></span>
-  </div>
-  <div class="sheet-body" id="pick-body"></div>
-</div>
-
-<!-- Teilen erneut -->
 <div class="sheet top2" id="sheet-share" hidden>
   <div class="sheet-head">
     <button class="hbtn l" data-act="close" data-sheet="sheet-share">Schliessen</button>
@@ -483,154 +481,11 @@ function shareFile(f, onDone){
 }
 function doExport(){ if (!backupFile) return; shareFile(backupFile, () => { markBackup(); toast('Sicherung erstellt'); }); }
 
-/* ---------- PDF (eigener Writer: Helvetica, WinAnsi, A4) ---------- */
-const PDF_MAP = {'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151};
-/* Nur Zeichen, die Helvetica/WinAnsi kann – Emojis u. ä. fallen weg */
-function pdfPlain(s){ let o = '';
-  for (const ch of String(s == null ? '' : s)) { const c = ch.codePointAt(0);
-    if ((c >= 32 && c < 127) || PDF_MAP[ch] || (c >= 160 && c <= 255)) o += ch; }
-  return o.replace(/\s{2,}/g, ' ').trim(); }
-function pdfEnc(s){ let o = '';
-  for (const ch of pdfPlain(s)) { const x = String.fromCharCode(PDF_MAP[ch] || ch.codePointAt(0));
-    o += (x === '(' || x === ')' || x === '\\') ? '\\' + x : x; }
-  return o; }
-/* Ungefähre Helvetica-Breiten (für Rechtsbündig, Kürzen, Umbruch) */
-function pdfW(s, size, bold){ let w = 0;
-  for (const ch of pdfPlain(s)) w += 'ijlI.,:;\'|!'.includes(ch) ? .25 : 'frt()[]-/ '.includes(ch) ? .32 : /[0-9]/.test(ch) ? .556 : 'mwMW'.includes(ch) ? .86 : /[A-ZÄÖÜ]/.test(ch) ? .68 : .53;
-  return w * size * (bold ? 1.06 : 1); }
-function pdfFit(s, size, bold, max){ s = pdfPlain(s); if (pdfW(s, size, bold) <= max) return s;
-  while (s.length > 1 && pdfW(s + '…', size, bold) > max) s = s.slice(0, -1); return s + '…'; }
-function pdfWrap(s, size, bold, max){ const out = []; let cur = '';
-  pdfPlain(s).split(' ').forEach(w => { const t = cur ? cur + ' ' + w : w; if (cur && pdfW(t, size, bold) > max) { out.push(cur); cur = w; } else cur = t; });
-  if (cur) out.push(cur); return out; }
-function rgb(hex){ const h = hex.replace('#', ''); return [0, 2, 4].map(i => (parseInt(h.substr(i, 2), 16) / 255).toFixed(3)).join(' '); }
-class PdfDoc {
-  constructor(){ this.pages = []; this.newPage(); }
-  newPage(){ this.cur = []; this.pages.push(this.cur); this.y = 790; }
-  ensure(h){ if (this.y - h < 60) { this.newPage(); this.y = 800; } }
-  text(x, y, s, size = 11, bold = false, color = '#111111'){ this.cur.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${rgb(color)} rg ${x.toFixed(1)} ${y.toFixed(1)} Td (${pdfEnc(s)}) Tj ET`); }
-  textR(xr, y, s, size, bold, color){ this.text(xr - pdfW(s, size, bold), y, s, size, bold, color); }
-  rect(x, y, w, h, color){ this.cur.push(`${rgb(color)} rg ${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`); }
-  line(x1, y1, x2, y2, color = '#DDDDDD', w = 0.7){ this.cur.push(`${rgb(color)} RG ${w} w ${x1.toFixed(1)} ${y1.toFixed(1)} m ${x2.toFixed(1)} ${y2.toFixed(1)} l S`); }
-  poly(pts, color, w = 1.5, dash = false){ if (pts.length < 2) return;
-    this.cur.push(`${rgb(color)} RG ${w} w 1 j 1 J ${dash ? '[4 3] 0 d' : '[] 0 d'} ${pts.map((p, i) => `${p[0].toFixed(1)} ${p[1].toFixed(1)} ${i ? 'l' : 'm'}`).join(' ')} S [] 0 d`); }
-  circle(x, y, r, color){ const k = 0.5523 * r, f = v => v.toFixed(2);
-    this.cur.push(`${rgb(color)} rg ${f(x + r)} ${f(y)} m ${f(x + r)} ${f(y + k)} ${f(x + k)} ${f(y + r)} ${f(x)} ${f(y + r)} c ${f(x - k)} ${f(y + r)} ${f(x - r)} ${f(y + k)} ${f(x - r)} ${f(y)} c ${f(x - r)} ${f(y - k)} ${f(x - k)} ${f(y - r)} ${f(x)} ${f(y - r)} c ${f(x + k)} ${f(y - r)} ${f(x + r)} ${f(y - k)} ${f(x + r)} ${f(y)} c f`); }
-  build(footer){
-    const n = this.pages.length, objs = [];
-    objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-    objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-    objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-    const kids = [];
-    this.pages.forEach((p, i) => { const po = 5 + 2 * i, co = 6 + 2 * i; kids.push(po + ' 0 R');
-      const s = p.concat([`BT /F1 8 Tf ${rgb('#888888')} rg 40 30 Td (${pdfEnc(footer + ' · Seite ' + (i + 1) + '/' + n)}) Tj ET`]).join('\n');
-      objs[po] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${co} 0 R >>`;
-      objs[co] = `<< /Length ${s.length} >>\nstream\n${s}\nendstream`; });
-    objs[2] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`;
-    let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const offs = [];
-    for (let i = 1; i < objs.length; i++) { offs[i] = out.length; out += `${i} 0 obj\n${objs[i]}\nendobj\n`; }
-    const xref = out.length;
-    out += `xref\n0 ${objs.length}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
-    out += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-    const bytes = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
-    return bytes;
-  }
-}
-
-/* ---------- Berichte: ein Modell → PDF (hell) oder Bild (dunkel) ----------
-   Modell: {sub, meta, foot, blocks:[…]}; Blöcke: h, p, hero, tiles, table, kv, chart, race.
-   Tabellenzelle: Text oder {t, pid, rank, bar, color, b}. */
-const MEDAL = ['#FFD60A', '#C7CBD3', '#D08A4E'];
-const PDF_MEDAL = ['#F2C200', '#B8BDC6', '#C98144'];
+/* ---------- Berichte als Bild ----------
+   Modell: {sub, meta, blocks:[…]}; Blöcke: h, p, hero, tiles, table, kv, top, chart, race.
+   Tabellenzelle: Text oder {t, pid, rank, bar, color, b}. Der Saisonrückblick zeigt dasselbe Modell auch in der App (blocksHtml). */const MEDAL = ['#FFD60A', '#C7CBD3', '#D08A4E'];
 const cellT = c => c == null ? '' : typeof c === 'object' ? String(c.t == null ? '' : c.t) : String(c);
 function colXs(cols, x0, W){ let x = x0; return cols.map(c => { const o = {x, w:c.w * W, a:c.a || 'l'}; x += c.w * W; return o; }); }
-function cellPdf(d, col, y, c, size, bold, color){
-  const o = (c && typeof c === 'object') ? c : {t:c}; const bb = bold || !!o.b;
-  let x = col.x + 3, w = col.w - 6;
-  if (o.rank) { d.rect(x, y - 4, 16, 14, PDF_MEDAL[o.rank - 1] || '#E4E6EA'); const s = String(o.rank); d.text(x + 8 - pdfW(s, 8.5, true) / 2, y, s, 8.5, true, '#111111'); return; }
-  if (o.bar != null) { d.rect(x, y - 1.5, Math.max(1.5, w * o.bar), 8, o.color || '#E0322A'); return; }
-  if (o.pid) { d.circle(x + 3.5, y + 3.2, 3.5, pById(o.pid).color); x += 11; w -= 11; }
-  const s = pdfFit(cellT(o), size, bb, w);
-  const tx = col.a === 'r' ? x + w - pdfW(s, size, bb) : col.a === 'c' ? x + w / 2 - pdfW(s, size, bb) / 2 : x;
-  d.text(tx, y, s, size, bb, o.color || color);
-}
-const PDFB = {
-  h(d, b, k){ d.ensure(110); /* Titel nie allein unten auf der Seite */ d.y -= 26; d.rect(k.L, d.y - 2, 4, 14, k.RED); d.text(k.L + 11, d.y, pdfPlain(b.t).toUpperCase(), 11, true, '#1A1C22');
-    d.y -= 8; d.line(k.L, d.y, k.R, d.y, '#D5D7DC', 0.8); d.y -= 17; },
-  p(d, b, k){ pdfWrap(b.t, 8.5, false, k.W).forEach(l => { d.ensure(14); d.text(k.L, d.y, l, 8.5, false, k.MUTED); d.y -= 12; }); d.y -= 2; },
-  hero(d, b, k){ d.ensure(64); const top = d.y + 8; d.rect(k.L, top - 48, k.W, 48, '#FFF4CC'); d.rect(k.L, top - 48, 5, 48, '#E6B800');
-    d.text(k.L + 16, top - 16, pdfPlain(b.label).toUpperCase(), 8, true, '#8A6D00');
-    let x = k.L + 16; if (b.pid) { d.circle(x + 5, top - 32.5, 5, pById(b.pid).color); x += 16; }
-    d.text(x, top - 37, pdfFit(b.text, 15, true, k.W - 50), 15, true, '#111111'); d.y = top - 48 - 18; },
-  tiles(d, b, k){ const n = 4, gap = 8, tw = (k.W - gap * (n - 1)) / n, th = 44;
-    for (let i = 0; i < b.items.length; i += n) { d.ensure(th + 10); const top = d.y + 10;
-      b.items.slice(i, i + n).forEach((t, j) => { const x = k.L + j * (tw + gap); d.rect(x, top - th, tw, th, '#F2F3F5'); d.rect(x, top - 3, tw, 3, k.RED);
-        const v = pdfPlain(t[0]); d.text(x + tw / 2 - pdfW(v, 16, true) / 2, top - 23, v, 16, true, '#111111');
-        const l = pdfFit(t[1], 7.5, false, tw - 8); d.text(x + tw / 2 - pdfW(l, 7.5) / 2, top - 36, l, 7.5, false, k.MUTED); });
-      d.y -= th + gap; }
-    d.y -= 4; },
-  table(d, b, k){ const xs = colXs(b.cols, k.L, k.W);
-    const head = () => { b.cols.forEach((c, i) => cellPdf(d, xs[i], d.y, c.t, 7.5, true, k.MUTED)); d.y -= 15; };
-    d.ensure(44); head();
-    b.rows.forEach((row, ri) => { if (d.y - 18 < 60) { d.newPage(); d.y = 800; head(); }
-      if (ri % 2 === 0) d.rect(k.L, d.y - 5.5, k.W, 18, '#F5F6F8');
-      row.forEach((c, i) => cellPdf(d, xs[i], d.y, c, 9.5, false, '#111111')); d.y -= 18; });
-    d.y -= 6; },
-  kv(d, b, k){ b.rows.forEach((r, i) => { const lw = pdfW(r.l, 10) + (r.pid ? 11 : 0), vw = pdfW(r.v, 10, true) + (r.vpid ? 11 : 0);
-      const lines = lw + vw + 20 > k.W ? pdfWrap(r.v, 9.5, false, k.W - 14) : [];
-      d.ensure(20 + lines.length * 13);
-      if (i) d.line(k.L, d.y + 12, k.R, d.y + 12, '#E6E7EA', 0.6);
-      let x = k.L; if (r.pid) { d.circle(x + 3.5, d.y + 3.2, 3.5, pById(r.pid).color); x += 11; }
-      d.text(x, d.y, pdfFit(r.l, 10, false, k.W - 11), 10, false, '#222222');
-      if (!lines.length) { d.textR(k.R, d.y, r.v, 10, true, '#111111'); if (r.vpid) d.circle(k.R - pdfW(r.v, 10, true) - 7, d.y + 3.2, 3.5, pById(r.vpid).color); }
-      else lines.forEach(l => { d.y -= 13; d.text(k.L + 12, d.y, l, 9.5, false, '#444444'); });
-      d.y -= 19; });
-    d.y -= 2; },
-  chart(d, b, k){ const vals = b.series.flatMap(s => s.vals).filter(v => v != null); if (!vals.length) return;
-    const H = 140; d.ensure(H + 56); const top = d.y + 4, bot = top - H, x0 = k.L + 28, x1 = k.R - 8;
-    const n = Math.max(...b.series.map(s => s.vals.length));
-    const hi = b.invert ? Math.max(5, ...vals) : Math.max(1, ...vals);
-    const X = i => n === 1 ? (x0 + x1) / 2 : x0 + i * (x1 - x0) / (n - 1);
-    const Y = v => b.invert ? top - (v - 1) / (hi - 1) * H : bot + v / hi * H;
-    const ticks = b.invert ? [1, Math.round((1 + hi) / 2), hi] : [0, 1, 2, 3, 4].map(i => Math.round(hi * i / 4));
-    [...new Set(ticks)].forEach(t => { d.line(x0, Y(t), x1, Y(t), '#E3E5E9', 0.6); d.textR(x0 - 5, Y(t) - 3, (b.invert ? 'P' : '') + t, 7.5, false, k.MUTED); });
-    b.series.forEach(s => { let seg = []; const flush = () => { d.poly(seg, s.color, 1.8, s.dash); seg = []; };
-      s.vals.forEach((v, i) => { if (v == null) flush(); else seg.push([X(i), Y(v)]); }); flush();
-      s.vals.forEach((v, i) => { if (v != null && (n <= 12 || i === s.vals.length - 1)) d.circle(X(i), Y(v), 2.3, s.color); });
-      (s.x || []).forEach(i => d.text(X(i) - 2.5, bot + 3, 'x', 8, true, '#D93A2B')); });
-    if (b.xl && b.xl.length) { d.text(x0, bot - 11, b.xl[0], 7.5, false, k.MUTED); d.textR(x1, bot - 11, b.xl[1], 7.5, false, k.MUTED); }
-    let x = k.L, y = bot - 27;
-    b.series.forEach(s => { const w = 18 + pdfW(s.name, 8.5) + 14; if (x + w > k.R) { x = k.L; y -= 13; } d.rect(x, y + 2, 12, 3, s.color); d.text(x + 16, y, s.name, 8.5, false, '#333333'); x += w; });
-    d.y = y - 22; },
-  race(d, b, k){ const restL = b.rest ? pdfWrap(b.rest, 8.5, false, k.W - 24) : [], awL = b.aw ? pdfWrap(b.aw, 8.5, false, k.W - 24) : [];
-    const nl = restL.length + awL.length, h = 22 + 28 + nl * 12 + (nl ? 6 : 0);
-    d.ensure(h + 12); const top = d.y + 10;
-    d.rect(k.L, top - h, k.W, h, '#F6F7F9'); d.rect(k.L, top - 22, k.W, 22, '#EBEDF0'); d.rect(k.L, top - 22, 4, 22, k.RED);
-    d.text(k.L + 12, top - 15, pdfFit(b.title, 11, true, k.W - 24), 11, true, '#16181D');
-    const cw = (k.W - 24) / 3; let y = top - 40;
-    if (!b.pod.length) d.text(k.L + 12, y, 'Keine Zielankunft', 9.5, false, k.MUTED);
-    b.pod.forEach((p, i) => { const x = k.L + 12 + i * cw, t = 'P' + p.pos, pts = p.pts + ' Pkt.';
-      d.rect(x, y - 4, 22, 15, PDF_MEDAL[p.pos - 1]); d.text(x + 11 - pdfW(t, 8.5, true) / 2, y, t, 8.5, true, '#111111');
-      d.circle(x + 31, y + 3.5, 3.5, pById(p.pid).color);
-      const nm = pdfFit(pById(p.pid).name, 10, true, cw - 52 - pdfW(pts, 8.5)); d.text(x + 38, y, nm, 10, true, '#111111');
-      d.text(x + 42 + pdfW(nm, 10, true), y, pts, 8.5, false, k.MUTED); });
-    y -= 6; restL.forEach(l => { y -= 12; d.text(k.L + 12, y, l, 8.5, false, k.MUTED); }); awL.forEach(l => { y -= 12; d.text(k.L + 12, y, l, 8.5, false, '#4A4D55'); });
-    d.y = top - h - 14; }
-};
-function reportPdf(m){
-  const d = new PdfDoc(), k = {L:40, R:555, W:515, RED:'#E0322A', MUTED:'#7A7F8A'};
-  // Kopfband mit Zielflagge
-  d.rect(0, 746, 595, 96, '#16181D');
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) d.rect(459 + i * 12, 794 + j * 12, 12, 12, '#E9E9EC');
-  d.rect(k.L, 790, 6, 30, k.RED);
-  d.text(k.L + 16, 796, 'Rennabend', 26, true, '#FFFFFF');
-  d.text(k.L + 16, 770, pdfFit(m.sub, 12, false, 400), 12, false, '#C9CCD3');
-  d.y = 722;
-  if (m.meta) { d.text(k.L, d.y, pdfFit(m.meta, 9.5, false, k.W), 9.5, false, k.MUTED); d.y -= 24; }
-  m.blocks.forEach(b => { const f = PDFB[b.k]; if (f) f(d, b, k); });
-  return d.build('Rennabend · ' + (m.foot || m.sub) + ' · erstellt ' + new Date().toLocaleDateString('de-CH'));
-}
-
 /* Bild (PNG, 1080 px breit, dunkel). Zweimal zeichnen: zuerst Höhe messen, dann echt. */
 const IMG_F = "-apple-system, 'Segoe UI', system-ui, sans-serif";
 function canvasBytes(c){ const bin = atob(c.toDataURL('image/png').split(',')[1]); const u8 = new Uint8Array(bin.length);
@@ -670,7 +525,7 @@ const IMGB = {
       y += 62; let x = c.P;
       if (r.pid) { c.dot(x + 11, y - 10, 11, pById(r.pid).color); x += 34; }
       c.font(500, 28);
-      if (lw + vw + 40 <= avail) { c.txt(r.l, x, y, '#F3F3F5'); c.font(700, 28); c.txt(r.v, c.P + avail, y, '#F3F3F5', 'right');
+      if (lw + vw + 40 <= avail) { c.txt(r.l, x, y, '#F3F3F5'); c.font(700, 28); c.txt(r.v, c.P + avail, y, r.color || '#F3F3F5', 'right');
         if (r.vpid) c.dot(c.P + avail - g.measureText(r.v).width - 22, y - 10, 11, pById(r.vpid).color); }
       else { c.txt(c.fit(r.l, avail - 34), x, y, '#F3F3F5'); c.font(500, 26); c.wrap(r.v, avail - 30).forEach(l => { y += 40; c.txt(l, c.P + 30, y, '#C9CCD3'); }); }
     });
@@ -687,28 +542,34 @@ const IMGB = {
       let open = false; g.beginPath();
       s.vals.forEach((v, i) => { if (v == null) { open = false; return; } if (open) g.lineTo(X(i), Y(v)); else { g.moveTo(X(i), Y(v)); open = true; } });
       g.stroke(); g.setLineDash([]);
-      s.vals.forEach((v, i) => { if (v != null && (n <= 12 || i === s.vals.length - 1)) c.dot(X(i), Y(v), 7, s.color); });
+      s.vals.forEach((v, i) => { if (v != null && (n <= 20 || i === s.vals.length - 1)) c.dot(X(i), Y(v), 7, s.color); });
       (s.x || []).forEach(i => { c.font(800, 28); c.txt('✕', X(i), bot + 10, '#ff8a80', 'center'); }); });
     if (b.xl && b.xl.length) { c.font(500, 22); c.txt(b.xl[0], x0, bot + 46, '#8D919C'); c.txt(b.xl[1], x1, bot + 46, '#8D919C', 'right'); }
     let x = c.P, yy = bot + 100; c.font(500, 26);
     b.series.forEach(s => { const w = 50 + g.measureText(s.name).width + 30; if (x + w > c.W - c.P) { x = c.P; yy += 44; }
       g.fillStyle = s.color; g.fillRect(x, yy - 12, 36, 8); c.txt(s.name, x + 48, yy, '#F3F3F5'); x += w; });
     return yy + 10; },
-  race(c, b, y){ const inner = c.W - 2 * c.P; c.font(400, 24);
-    const restL = b.rest ? c.wrap(b.rest, inner - 60) : [], awL = b.aw ? c.wrap(b.aw, inner - 60) : [];
-    const h = 150 + (restL.length + awL.length) * 36 + 16; y += 20;
+  /* Top 3 mit Medaillen: Titel links oben, darunter die Plätze nebeneinander, Umbruch nur zwischen Plätzen */
+  top(c, b, y){ const g = c.g, inner = c.W - 2 * c.P, x0 = c.P + 28, max = c.P + inner - 28; y += 20;
+    b.rows.forEach(r => { c.font(600, 28); const its = r.top.map(x => { const s = c.fit(`${MEDAL_E[x.r - 1]} ${namesOf(x.pids)}  ${x.n}`, max - x0); return {s, w:g.measureText(s).width}; });
+      let x = x0, ln = 0; its.forEach(i => { if (x > x0 && x + i.w > max) { x = x0; ln++; } i.x = x; i.ln = ln; x += i.w + 40; });
+      const h = 108 + ln * 44; c.round(c.P, y, inner, h, 16, '#1A1C22');
+      c.font(500, 24); c.txt(c.fit(r.l, inner - 56), x0, y + 40, '#8D919C');
+      c.font(600, 28); if (!its.length) c.txt('–', x0, y + 84, '#8D919C');
+      its.forEach(i => c.txt(i.s, i.x, y + 84 + i.ln * 44, '#F3F3F5')); y += h + 10; });
+    return y - 10; },
+  /* Rennkarte: pro Fahrer Endposition, Name mit Farbpunkt, Qualifying-Platz; zwei Spalten, von oben nach unten */
+  race(c, b, y){ const inner = c.W - 2 * c.P, per = Math.ceil(b.rows.length / 2), cw = (inner - 60 - 40) / 2; c.font(400, 24);
+    const awL = b.aw ? c.wrap(b.aw, inner - 60) : [], h = 84 + per * 60 + (awL.length ? awL.length * 36 + 10 : 0) + 14; y += 20;
     c.round(c.P, y, inner, h, 22, '#1A1C22'); c.g.fillStyle = '#FF3B30'; c.g.fillRect(c.P, y + 22, 6, 36);
     c.font(700, 32); c.txt(c.fit(b.title, inner - 60), c.P + 30, y + 52, '#F3F3F5');
-    const cw = (inner - 60) / 3; let yy = y + 118;
-    if (!b.pod.length) { c.font(500, 26); c.txt('Keine Zielankunft', c.P + 30, yy, '#8D919C'); }
-    b.pod.forEach((p, i) => { const x = c.P + 30 + i * cw;
-      c.round(x, yy - 34, 64, 46, 10, MEDAL[p.pos - 1]); c.font(800, 24); c.txt('P' + p.pos, x + 32, yy - 2, '#000', 'center');
-      c.dot(x + 88, yy - 11, 10, pById(p.pid).color); c.font(600, 28); c.txt(c.fit(pById(p.pid).name, cw - 124), x + 106, yy, '#F3F3F5'); });
-    yy += 10; c.font(400, 24);
-    restL.forEach(l => { yy += 36; c.txt(l, c.P + 30, yy, '#8D919C'); }); awL.forEach(l => { yy += 36; c.txt(l, c.P + 30, yy, '#C9CCD3'); });
+    b.rows.forEach((r, i) => { const x = c.P + 30 + Math.floor(i / per) * (cw + 40), yy = y + 118 + (i % per) * 60, md = !r.dnf && MEDAL[r.pos - 1];
+      c.round(x, yy - 34, 72, 46, 10, r.dnf ? '#3A1D1D' : md || '#2E313A'); c.font(800, 24); c.txt(r.p, x + 36, yy - 2, r.dnf ? '#FF8A80' : md ? '#000' : '#F3F3F5', 'center');
+      c.font(600, 26); const qw = r.q ? c.g.measureText(r.q).width : 0; if (r.q) c.txt(r.q, x + cw, yy, '#64D2FF', 'right');
+      c.dot(x + 96, yy - 10, 10, pById(r.pid).color); c.font(600, 28); c.txt(c.fit(pById(r.pid).name, cw - 116 - qw - 16), x + 116, yy, '#F3F3F5'); });
+    let yy = y + 84 + per * 60 + 2; c.font(400, 24); awL.forEach(l => { yy += 36; c.txt(l, c.P + 30, yy, '#C9CCD3'); });
     return y + h; }
-};
-function reportImage(m){
+};function reportImage(m){
   const draw = g => {
     const W = 1080, P = 60;
     const c = {g, W, P,
@@ -737,23 +598,19 @@ function reportImage(m){
   const g = cv.getContext('2d'); g.scale(s, s); draw(g);
   return canvasBytes(cv);
 }
-/* Teilen: what = evening | profile | stats | wertung, fmt = png | pdf (synchron im Tipp-Handler) */
-function shareReport(what, fmt){
+/* Teilen als Bild: what = evening | profile | wertung | recap (synchron im Tipp-Handler) */
+function shareReport(what){
   let f;
   try {
     let m, name;
     if (what === 'evening') { const ev = curEv(); if (!ev) return; m = eveningModel(ev); name = 'Rennabend-' + ev.date; }
     else if (what === 'profile') { m = profileModel(state.profId); name = 'Fahrer-' + pById(state.profId).name + '-' + todayISO(); }
-    else if (what === 'stats') { m = statsModel(); name = 'Bestenliste-' + todayISO(); }
     else if (what === 'recap') { m = recapModel(); name = 'Saisonrückblick-' + filterLabel(); }
     else { m = wertungModel(); name = 'Rangliste-' + todayISO(); }
-    const bytes = fmt === 'pdf' ? reportPdf(m) : reportImage(m);
-    f = new File([bytes], name.replace(/[^\p{L}\p{N}_-]+/gu, '-') + '.' + fmt, {type: fmt === 'pdf' ? 'application/pdf' : 'image/png'});
-  } catch(e){ console.error(e); alert('Datei konnte nicht erstellt werden.'); return; }
+    f = new File([reportImage(m)], name.replace(/[^\p{L}\p{N}_-]+/gu, '-') + '.png', {type:'image/png'});
+  } catch(e){ console.error(e); alert('Bild konnte nicht erstellt werden.'); return; }
   shareFile(f, null);
-}
-const shareRow = what => `<div class="sharerow"><button class="btn sec" data-act="share" data-what="${what}" data-fmt="png">Bild teilen</button><button class="btn sec" data-act="share" data-what="${what}" data-fmt="pdf">PDF teilen</button></div>`;
-function doImport(file){
+}function doImport(file){
   const rd = new FileReader();
   rd.onload = async () => {
     let obj; try { obj = JSON.parse(rd.result); } catch(e){ alert('Die Datei ist keine gültige Sicherung.'); return; }
@@ -829,6 +686,9 @@ function posBadge(pos, dnf){ if (dnf) return '<span class="pos dnf">DNF</span>';
 
 /* ---------- Render: Statistik ---------- */
 const f1 = v => (Math.round(v * 10) / 10).toFixed(1);
+const f2 = v => v.toFixed(2);
+const GOOD = '#30D158', BAD = '#FF5F55';
+const duelColor = (w, l) => w > l ? GOOD : w < l ? BAD : null;
 const avgS = (sum, n) => n ? f1(sum / n) : '–';
 const MEDAL_E = ['🥇', '🥈', '🥉'];
 const namesOf = pids => pids.map(p => pById(p).name).join(' & ');
@@ -839,7 +699,6 @@ function top3(list){
   l.forEach((x, i) => { const g = out[out.length - 1]; if (g && g.n === x.n) g.pids.push(x.pid); else if (i < 3) out.push({r:i + 1, n:x.n, pids:[x.pid]}); else l.length = i; });
   return out; }
 const top3Html = list => list.length ? list.map(x => `<div>${MEDAL_E[x.r - 1]} ${esc(namesOf(x.pids))}&nbsp;${x.n}</div>`).join('') : '<span class="muted">–</span>';
-const top3Txt = list => list.length ? list.map(x => `${x.r}. ${namesOf(x.pids)} ${x.n}`).join(' · ') : '–';
 /* Bester Wert, bei Gleichstand alle */
 function bestOf(list){ const m = Math.max(...list.map(x => x.n)); return {n:m, pids:list.filter(x => Math.abs(x.n - m) < 1e-9).map(x => x.pid)}; }
 /* Aufklappbarer Abschnitt; Zustand in settings.folds[key] (Standard offen) */
@@ -881,17 +740,19 @@ function h2hTable(evs, pids){
   const short = p => esc(pById(p).name.slice(0, 3));
   return `<div class="tablewrap"><table class="st h2h"><thead><tr><th class="n"></th>${pids.map(p => `<th style="color:${esc(pById(p).color)}">${short(p)}</th>`).join('')}</tr></thead><tbody>${
     pids.map(a => `<tr><td class="n">${pName(a)}</td>${pids.map(b => { if (a === b) return '<td class="muted">·</td>';
-      const x = w[a][b], y = w[b][a]; return `<td class="${x > y ? 'w' : x < y ? 'l' : ''}">${x}:${y}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+      const x = w[a][b], y = w[b][a]; return `<td style="color:${duelColor(x, y) || 'inherit'}">${x}:${y}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="muted small" style="margin:10px 0 0">Zeile gegen Spalte: wie oft vor dem anderen ins Ziel gekommen.</p>`;
 }
+/* Pro Strecke: Rennen, Siege je Fahrer, Zielplätze je Fahrer, Strafsekunden aller Fahrer */
 function trackData(evs){
   const t = {};
   sortedEvs(evs).forEach(ev => racesOf(ev).forEach(race => { const name = (race.track || '').trim() || 'Ohne Strecke';
-    const d = t[name] || (t[name] = {name, races:0, wins:{}}); d.races++;
+    const d = t[name] || (t[name] = {name, races:0, wins:{}, fin:{}, pen:0, starts:0}); d.races++;
+    race.results.filter(ran).forEach(r => { d.starts++; d.pen += Number(r.pen) || 0;
+      if (!r.dnf) { const f = d.fin[r.pid] || (d.fin[r.pid] = {sum:0, n:0}); f.sum += r.pos; f.n++; } });
     const w = raceWinner(race); if (w) d.wins[w] = (d.wins[w] || 0) + 1; }));
-  return Object.values(t);
-}
-/* Rennsieger zählt wie «Siege»: ausgewählter Titel, sonst Platz 1 */
+  return Object.values(t).sort((a, b) => (a.name === 'Ohne Strecke') - (b.name === 'Ohne Strecke') || a.name.localeCompare(b.name, 'de'));
+}/* Rennsieger zählt wie «Siege»: ausgewählter Titel, sonst Platz 1 */
 const titleCount = (s, id) => id === 'winner' ? s.wins : s.aw[id] || 0;
 /* Rekorde = Ø pro Abend (geteilt durch die Abende, an denen der Fahrer gefahren ist) */
 function statsData(evs){
@@ -911,21 +772,21 @@ function statsData(evs){
   const top = (list, fn) => top3(list.map(s => ({pid:s.pid, n:fn(s)})));
   const titles = AWARDS.map(a => ({e:a.emoji, name:a.name, top:top(all, s => titleCount(s, a.id))}));
   titles.push({e:'⭐', name:'Fahrer des Abends', top:top(all, s => s.evWins)});
-  const tracks = trackData(evs).sort((a, b) => (a.name === 'Ohne Strecke') - (b.name === 'Ohne Strecke') || a.name.localeCompare(b.name, 'de'))
-    .map(t => ({name:t.name, races:t.races, top:top3(Object.entries(t.wins).map(([pid, n]) => ({pid, n})))}));
+  const tracks = trackData(evs).map(t => ({name:t.name, races:t.races, top:top3(Object.entries(t.wins).map(([pid, n]) => ({pid, n})))}));
   return {all, st, pids, records, titles, tracks};
 }
-/* ---------- Render: Statistik (seit v9 ein Tab mit drei Ansichten: Rangliste, Fahrer, Bestenliste) ---------- */
-const VIEWS = [['rang', 'Rangliste'], ['fahrer', 'Fahrer'], ['best', 'Bestenliste']];
+/* ---------- Render: Statistik (ein Tab, drei Ansichten; Rangliste enthält seit v11 auch die Bestenliste) ---------- */
+const VIEWS = [['rang', 'Rangliste'], ['fahrer', 'Fahrer'], ['recap', 'Rückblick']];
+const VIEW_REPORT = {rang:'wertung', fahrer:'profile', recap:'recap'};
 const statPids = evs => aggregate(evs).filter(s => s.races || s.evs).map(s => s.pid);
 function renderStats(){
   const el = $('tab-stats'), evs = filteredEvs(), pids = statPids(evs);
   if (!pids.includes(state.profId)) state.profId = pids[0] || null;
   const any = evs.some(ev => racesOf(ev).length);
   el.innerHTML = `<div class="subhead">${seasonChips()}<div class="row" style="margin-top:10px"><div class="seg grow">${VIEWS.map(([k, t]) => `<button class="${state.view === k ? 'on' : ''}" data-act="view" data-v="${k}">${t}</button>`).join('')}</div>
-    ${any ? '<button class="sharebtn" data-act="share-pick" aria-label="Teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button>' : ''}</div></div>` +
+    ${any ? '<button class="sharebtn" data-act="share" data-what="' + VIEW_REPORT[state.view] + '" aria-label="Als Bild teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button>' : ''}</div></div>` +
     (!any ? '<div class="empty"><b>Noch keine Statistik</b>Erfasse zuerst ein paar Rennen.</div>'
-      : state.view === 'fahrer' ? profileHtml(pids) : state.view === 'best' ? bestHtml(evs) : rangHtml(evs));
+      : state.view === 'fahrer' ? profileHtml(pids) : state.view === 'recap' ? blocksHtml(recapModel().blocks) : rangHtml(evs));
   const on = el.querySelector('.pchips .on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
 }
 function rangHtml(evs){
@@ -934,7 +795,7 @@ function rangHtml(evs){
     <td>${s.wins}</td><td>${s.pod}</td><td>${avgS(s.posSum, s.posN)}</td><td class="muted">›</td></tr>`).join('');
   return `<div class="card"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Punkte</th><th>Siege</th><th>Podest</th><th>Ø Platz</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     <p class="muted small" style="margin:10px 0 0">Fahrer antippen für alle Details · Ø Platz ohne Ausfälle</p></div>` +
-    fold('st-chart', 'Punkteverlauf', chartSvg(evs, raced)) +
+    fold('st-chart', 'Punkteverlauf', chartSvg(evs, raced)) + bestHtml(evs) +
     fold('st-duel', 'Duelle (jeder gegen jeden)', h2hTable(evs, raced.map(s => s.pid)));
 }
 function bestHtml(evs){
@@ -946,24 +807,29 @@ function bestHtml(evs){
     fold('st-rec', 'Rekorde (Ø pro Abend)', rec) +
     fold('st-tracks', 'Strecken (Top 3 Rennsiege)', facts(D.tracks.map(t => ({l:t.name, s:t.races + '×', top:t.top}))) || '<p class="muted small" style="margin:0">Noch keine Strecken.</p>');
 }
-/* Teilen: aktuelle Ansicht oder Saisonrückblick, je als Bild oder PDF */
-const VIEW_REPORT = {rang:'wertung', fahrer:'profile', best:'stats'};
-function openSharePick(){
-  const card = (t, sub, what) => `<div class="card"><b>${esc(t)}</b><div class="muted small">${esc(sub)}</div>${shareRow(what)}</div>`;
-  const view = VIEWS.find(v => v[0] === state.view)[1];
-  $('pick-body').innerHTML = `<p class="muted small" style="margin:0 2px 12px">Auswertung: ${esc(filterLabel())}</p>` +
-    card('Diese Ansicht: ' + (state.view === 'fahrer' ? pById(state.profId).name : view), state.view === 'rang' ? 'Rangliste mit allen Spalten, Punkteverlauf und Duelle' : state.view === 'fahrer' ? 'Kacheln, Formkurve, Strecken, Duelle und Titel' : 'Titel, Rekorde und Strecken', VIEW_REPORT[state.view]) +
-    card('🏆 Saisonrückblick', 'Champion, Endstand, Highlights, beste Strecken und Titel', 'recap');
-  openSheet('sheet-pick');
+/* Berichtsmodell als HTML (Ansicht «Rückblick»): h startet einen aufklappbaren Abschnitt */
+function blocksHtml(blocks){
+  const cell = c => c && typeof c === 'object' ? c : {t:c};
+  const R = {
+    hero:b => `<div class="dotd" style="margin:0 0 12px">🏆 ${esc(b.label)}<b>${b.pid ? `<span class="dot" style="background:${esc(pById(b.pid).color)}"></span>` : ''}${esc(b.text)}</b></div>`,
+    tiles:b => `<div class="tiles four">${b.items.map(t => `<div class="tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join('')}</div>`,
+    kv:b => b.rows.map(r => `<div class="fact"><span>${esc(r.l)}</span><span class="v">${r.pids ? r.pids.map(pName).join('<br>') + `<div class="muted small" style="font-weight:400">${esc(r.s)}</div>` : esc(r.v)}</span></div>`).join(''),
+    top:b => b.rows.map(r => `<div class="fact"><span>${esc(r.l)}</span><span class="v small">${top3Html(r.top)}</span></div>`).join(''),
+    // Balken stehen auf dem Handy unter dem Namen statt in einer eigenen Spalte
+    table:b => { const isBar = b.cols.map((c, i) => b.rows.some(r => cell(r[i]).bar != null)), al = c => c.a ? '' : 'n';
+      return `<div class="tablewrap"><table class="st trk ${b.duel ? 'h2h' : ''}"><thead><tr>${b.cols.map((c, i) => isBar[i] ? '' : `<th class="${al(c)}"${c.color ? ` style="color:${esc(c.color)}"` : ''}>${esc(c.s || c.t)}</th>`).join('')}</tr></thead><tbody>${
+        b.rows.map(r => `<tr>${r.map((x, i) => { if (isBar[i]) return ''; const o = cell(x), nb = isBar[i + 1] ? cell(r[i + 1]) : null;
+          return `<td class="${al(b.cols[i])} ${o.b ? 'pts' : ''}"${o.color ? ` style="color:${esc(o.color)}"` : ''}>${o.rank ? posBadge(o.rank) : o.pid ? pName(o.pid) : esc(o.t)}${nb ? `<div class="minibar" style="width:${Math.round(nb.bar * 100)}%;background:${esc(nb.color)}"></div>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`; },
+    p:b => `<p class="muted small" style="margin:10px 0 0">${esc(b.t)}</p>`};
+  let out = '', cur = null; const flush = () => { if (cur) out += fold('rc-' + cur.t, esc(cur.t), cur.h); cur = null; };
+  blocks.forEach(b => { if (b.k === 'h') { flush(); cur = {t:b.t, h:''}; } else if (R[b.k]) { const h = R[b.k](b); if (cur) cur.h += h; else out += h; } });
+  flush(); return out;
 }
-function statsModel(){
-  const evs = filteredEvs(), D = statsData(evs), blocks = [];
-  blocks.push({k:'h', t:'Titel (Top 3)'}, {k:'kv', rows:D.titles.map(t => ({l:t.e + ' ' + t.name, v:top3Txt(t.top)}))});
-  if (D.records.length) blocks.push({k:'h', t:'Rekorde (Ø pro Abend)'}, {k:'kv', rows:D.records.map(r => ({l:r.l, v:`${namesOf(r.pids)} · ${r.v}`, vpid:onePid(r.pids)}))});
-  if (D.tracks.length) blocks.push({k:'h', t:'Strecken (Top 3 Rennsiege)'}, {k:'kv', rows:D.tracks.map(t => ({l:`${t.name} (${t.races}×)`, v:top3Txt(t.top)}))});
-  return {sub:'Bestenliste · ' + filterLabel(), meta:groupName(), foot:'Bestenliste', blocks};
-}
-function wertungModel(){
+/* Duelltabelle für Bild und Rückblick */
+function duelBlock(evs, pids){ const w = h2hData(evs, pids);
+  return {k:'table', duel:true, cols:[{t:'', w:.3}].concat(pids.map(p => ({t:pById(p).name.slice(0, 4), s:pById(p).name.slice(0, 3), color:pById(p).color, w:.7 / pids.length, a:'c'}))),
+    rows:pids.map(a => [{t:pById(a).name, pid:a}].concat(pids.map(b => a === b ? {t:'·', color:'#8D919C'} : {t:`${w[a][b]}:${w[b][a]}`, b:true, color:duelColor(w[a][b], w[b][a])})))}; }
+/* Rangliste inkl. Bestenliste (Titel, Rekorde, Strecken) */function wertungModel(){
   const evs = filteredEvs(), st = aggregate(evs).filter(s => s.races || s.evs), pids = st.filter(s => s.races).map(s => s.pid);
   const cols = [{t:'', w:.07}, {t:'Fahrer', w:.25}, {t:'Pkt', w:.08, a:'r'}, {t:'Siege', w:.08, a:'r'}, {t:'Pod.', w:.075, a:'r'}, {t:'Pole', w:.07, a:'r'}, {t:'SR', w:.06, a:'r'}, {t:'Ø Pl.', w:.08, a:'r'}, {t:'DNF', w:.065, a:'r'}, {t:'FdA', w:.065, a:'r'}, {t:'Rennen', w:.1, a:'r'}];
   const rows = st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid, b:i === 0}, {t:s.pts, b:true}, s.wins, s.pod, s.poles, s.aw.fl || 0, avgS(s.posSum, s.posN), s.dnf, s.evWins, s.races]);
@@ -971,52 +837,49 @@ function wertungModel(){
     {k:'p', t:'Siege = Titel «Rennsieger» (sonst Platz 1) · Pod. = Podest · Pole = Startplatz 1 · SR = schnellste Runde · Ø Pl. ohne Ausfälle · FdA = Fahrer des Abends (meiste Punkte am Abend)'}];
   const ps = pointsSeries(evs, pids);
   if (ps.n) blocks.push({k:'h', t:'Punkteverlauf'}, {k:'chart', xl:ps.xl, series:pids.map(p => ({name:`${pById(p).name} ${ps.cum[p]}`, color:pById(p).color, vals:ps.series[p]}))});
-  if (pids.length > 1) { const w = h2hData(evs, pids);
-    blocks.push({k:'h', t:'Duelle (Zeile gegen Spalte)'}, {k:'table', cols:[{t:'', w:.3}].concat(pids.map(p => ({t:pById(p).name.slice(0, 4), w:.7 / pids.length, a:'c'}))),
-      rows:pids.map(a => [{t:pById(a).name, pid:a}].concat(pids.map(b => a === b ? {t:'·', color:'#8D919C'} : {t:`${w[a][b]}:${w[b][a]}`, b:true, color:w[a][b] > w[b][a] ? '#1FA04C' : w[a][b] < w[b][a] ? '#E0433A' : null})))}); }
-  return {sub:'Rangliste · ' + filterLabel(), meta:groupName(), foot:'Rangliste', blocks};
-}
-/* Saisonrückblick (seit v7): Zusammenfassung des aktuellen Filters (Saison, Meisterschaft oder alle Abende) */
+  const D = statsData(evs);
+  blocks.push({k:'h', t:'Titel (Top 3)'}, {k:'top', rows:D.titles.map(t => ({l:t.e + ' ' + t.name, top:t.top}))});
+  if (D.records.length) blocks.push({k:'h', t:'Rekorde (Ø pro Abend)'}, {k:'kv', rows:D.records.map(r => ({l:r.l, v:`${namesOf(r.pids)} · ${r.v}`, vpid:onePid(r.pids)}))});
+  if (D.tracks.length) blocks.push({k:'h', t:'Strecken (Top 3 Rennsiege)'}, {k:'top', rows:D.tracks.map(t => ({l:`${t.name} · ${t.races}×`, top:t.top}))});
+  if (pids.length > 1) blocks.push({k:'h', t:'Duelle (Zeile gegen Spalte)'}, duelBlock(evs, pids));
+  return {sub:'Rangliste · ' + filterLabel(), meta:groupName(), blocks};
+}/* Saisonrückblick (seit v7, seit v11 auch als Ansicht in der App): Zusammenfassung des aktuellen Filters */
 function recapModel(){
   const evs = filteredEvs().filter(e => racesOf(e).length), D = statsData(evs), st = D.st, blocks = [];
-  const races = evs.reduce((a, e) => a + racesOf(e).length, 0);
-  const tracks = trackData(evs).filter(t => t.name !== 'Ohne Strecke');
-  const sum = k => st.reduce((a, s) => a + (s[k] || 0), 0);
-  const champ = st[0];
+  const races = evs.reduce((a, e) => a + racesOf(e).length, 0), champ = st[0];
   if (champ) blocks.push({k:'hero', label:'Champion', pid:champ.pid, text:`${pById(champ.pid).name} · ${champ.pts} Punkte`});
-  const tiles = [[evs.length, 'Abende'], [races, 'Rennen'], [st.length, 'Fahrer'], [tracks.length, 'Strecken'], [sum('dnf'), 'Ausfälle'], [num(sum('pen')), 'Strafsekunden']];  blocks.push({k:'tiles', items:tiles});
-  if (st.length) { const max = Math.max(1, st[0].pts);
-    blocks.push({k:'h', t:'Endstand'}, {k:'table', cols:[{t:'', w:.07}, {t:'Fahrer', w:.31}, {t:'', w:.22}, {t:'Punkte', w:.12, a:'r'}, {t:'Siege', w:.1, a:'r'}, {t:'FdA', w:.08, a:'r'}, {t:'Rennen', w:.1, a:'r'}],
-      rows:st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid, b:i === 0}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, s.wins, s.evWins, s.races])}); }
+  blocks.push({k:'tiles', items:[[st.length, 'Fahrer'], [evs.length, 'Abende'], [races, 'Rennen'], [st.reduce((a, s) => a + s.dnf, 0), 'Ausfälle']]});
+  if (st.length) { const max = Math.max(1, champ.pts);
+    blocks.push({k:'h', t:'Endstand'}, {k:'table', cols:[{t:'', w:.07}, {t:'Fahrer', w:.28}, {t:'', w:.12}, {t:'Punkte', s:'Pkt', w:.115, a:'r'}, {t:'Ø/Rennen', s:'Ø/R.', w:.14, a:'r'}, {t:'Siege', w:.09, a:'r'}, {t:'FdA', w:.075, a:'r'}, {t:'Rennen', s:'R.', w:.11, a:'r'}],
+      rows:st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, avgS(s.pts, s.races), s.wins, s.evWins, s.races])},
+      {k:'p', t:'Ø/Rennen = Punkte pro gefahrenem Rennen · FdA = Fahrer des Abends'}); }
   // Highlights
-  const hl = [];
-  const most = (l, fn, fmt) => { const c = st.map(s => ({pid:s.pid, n:fn(s)})).filter(x => x.n > 0); if (c.length) { const b = bestOf(c); hl.push({l, v:`${namesOf(b.pids)} · ${fmt ? fmt(b.n) : b.n}`, vpid:onePid(b.pids)}); } };
+  const hl = [], add = (l, pids, s) => hl.push({l, pids, s, v:`${namesOf(pids)} · ${s}`, vpid:onePid(pids)});
+  const most = (l, fn, fmt) => { const c = st.map(s => ({pid:s.pid, n:fn(s)})).filter(x => x.n > 0); if (c.length) { const b = bestOf(c); add(l, b.pids, fmt ? fmt(b.n) : String(b.n)); } };
   most('Meiste Siege', s => s.wins);
   most('Meiste Poles', s => s.poles);
   most('Meiste Male Fahrer des Abends', s => s.evWins);
-  let best = null; evs.forEach(ev => { const w = eveningWinner(ev); if (w && (!best || w.pts > best.pts)) best = {pid:w.pid, pts:w.pts, date:ev.date}; });
-  if (best) hl.push({l:'Bester Abend', v:`${pById(best.pid).name} · ${best.pts} Pkt. (${fmtDate(best.date)})`, vpid:best.pid});
+  // Bester Abend: unter den Abendsiegern der höchste Punkteschnitt pro Rennen
+  let best = null; evs.forEach(ev => { const w = eveningWinner(ev); if (w && w.races && (!best || w.pts / w.races > best.avg)) best = {pid:w.pid, avg:w.pts / w.races, date:ev.date}; });
+  if (best) add('Bester Abend', [best.pid], `Ø ${f1(best.avg)} Pkt./Rennen (${fmtDate(best.date)})`);
   most('Meiste Plätze gutgemacht', s => s.gain, v => '+' + v);
-  most('Bruchpilot (Ausfälle)', s => s.dnf);
-  most('Strafenkönig', s => s.pen, v => num(v) + ' s');
-  const kr = D.records.find(r => r.l === 'Konstantester Fahrer'); if (kr) hl.push({l:kr.l, v:`${namesOf(kr.pids)} · ${kr.v}`, vpid:onePid(kr.pids)});
-  const fav = tracks.slice().sort((a, b) => b.races - a.races || a.name.localeCompare(b.name, 'de'))[0];
-  if (fav) hl.push({l:'Meistgefahrene Strecke', v:`${fav.name} · ${fav.races}×`});
+  most('Bruchpilot', s => s.dnf / s.races, v => `Ø ${f2(v)} Ausfälle/Rennen`);
+  most('Strafenkönig', s => s.pen / s.races, v => `Ø ${f1(v)} s/Rennen`);
+  const kr = D.records.find(r => r.l === 'Konstantester Fahrer'); if (kr) add(kr.l, kr.pids, kr.v);
   if (hl.length) blocks.push({k:'h', t:'Highlights'}, {k:'kv', rows:hl});
-  // Beste Strecke pro Fahrer (Ø Zielplatz)
-  const bt = st.map(s => { const tr = {};
-    evs.forEach(ev => racesOf(ev).forEach(race => { const r = race.results.find(x => x.pid === s.pid); const name = (race.track || '').trim();
-      if (!r || !ran(r) || r.dnf || !name) return; const d = tr[name] || (tr[name] = {name, sum:0, n:0}); d.sum += r.pos; d.n++; }));
-    const b = Object.values(tr).sort((a, b) => a.sum / a.n - b.sum / b.n || b.n - a.n)[0];
-    return b ? {l:pById(s.pid).name, pid:s.pid, v:`${b.name} · Ø P${f1(b.sum / b.n)}`} : null; }).filter(Boolean);
-  if (bt.length) blocks.push({k:'h', t:'Beste Strecke pro Fahrer'}, {k:'kv', rows:bt});
-  // Titelsammler: jeweils die Nummer 1
-  const tt = D.titles.filter(t => t.top.length).map(t => ({l:t.e + ' ' + t.name, v:`${namesOf(t.top[0].pids)} · ${t.top[0].n}×`, vpid:onePid(t.top[0].pids)}));
-  if (tt.length) blocks.push({k:'h', t:'Titelsammler'}, {k:'kv', rows:tt});
+  const tt = D.titles.filter(t => t.top.length).map(t => ({l:t.e + ' ' + t.name, top:t.top}));
+  if (tt.length) blocks.push({k:'h', t:'Titelsammler'}, {k:'top', rows:tt});
+  if (D.pids.length > 1) blocks.push({k:'h', t:'Duelle'}, duelBlock(evs, D.pids), {k:'p', t:'Zeile gegen Spalte: wie oft vor dem anderen ins Ziel gekommen.'});
+  const tr = trackData(evs).map(t => { const f = Object.entries(t.fin).map(([pid, o]) => ({pid, n:-o.sum / o.n})), b = f.length ? bestOf(f) : null;
+    return [t.name, t.races, b ? {t:namesOf(b.pids), pid:onePid(b.pids)} : '–', {t:b ? 'P' + f1(-b.n) : '–', b:true}, f1(t.pen / t.starts) + ' s']; });
+  if (tr.length) blocks.push({k:'h', t:'Strecken'}, {k:'table', cols:[{t:'Strecke', w:.3}, {t:'Rennen', s:'R.', w:.13, a:'c'}, {t:'Bester Fahrer', w:.31}, {t:'Ø Platz', s:'Ø Pl.', w:.125, a:'r'}, {t:'Ø Strafe', s:'Ø Str.', w:.135, a:'r'}], rows:tr},
+    {k:'p', t:'Bester Fahrer = tiefster Ø Zielplatz · Ø Strafe = Strafsekunden pro Fahrer und Rennen'});
   const span = evs.length ? `${fmtDate(sortedEvs(evs)[0].date)} – ${fmtDate(sortedEvs(evs).pop().date)}` : '';
-  return {sub:'Saisonrückblick · ' + filterLabel(), meta:[groupName(), span].filter(Boolean).join(' · '), foot:'Saisonrückblick', blocks};
+  return {sub:'Saisonrückblick · ' + filterLabel(), meta:[groupName(), span].filter(Boolean).join(' · '), blocks};
 }
-function eveningModel(ev){
+/* Zeilen einer Rennkarte (Abend und Bild): Endposition, Fahrer, Qualifying-Platz */
+const raceRows = race => race.results.filter(ran).sort((a, b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos))
+  .map(r => ({pid:r.pid, pos:r.pos, dnf:r.dnf, p:r.dnf ? 'DNF' : 'P' + r.pos, q:(r.start ? 'Q' + r.start : r.qdnf ? 'Q' : '') + (r.qdnf ? ' DNF' : '')}));function eveningModel(ev){
   const st = eveningStandings(ev), w = eveningWinner(ev), ch = ev.champId && champs.find(c => c.id === ev.champId);
   const max = Math.max(1, ...st.map(s => s.pts)), blocks = [];
   if (w) blocks.push({k:'hero', label:'Fahrer des Abends', pid:w.pid, text:`${pById(w.pid).name} · ${w.pts} Punkte`});
@@ -1024,13 +887,9 @@ function eveningModel(ev){
     blocks.push({k:'h', t:'Abendwertung'}, {k:'table', cols:[{t:'', w:.07}, {t:'Fahrer', w:.36}, {t:'', w:.26}, {t:'Punkte', w:.11, a:'r'}, {t:'Siege', w:.1, a:'r'}, {t:'Rennen', w:.1, a:'r'}],
       rows:st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid, b:i === 0}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, s.wins, s.races])});
     blocks.push({k:'h', t:'Rennen'});
-    racesOf(ev).forEach((race, i) => { const rs = race.results.filter(ran).sort((a, b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos));
-      blocks.push({k:'race', title:`Rennen ${i + 1}${race.track ? ' – ' + race.track : ''}`,
-        pod:rs.filter(r => !r.dnf && r.pos <= 3).map(r => ({pos:r.pos, pid:r.pid, pts:resPoints(r)})),
-        rest:rs.filter(r => r.dnf || r.pos > 3).map(r => `${r.dnf ? 'DNF' : 'P' + r.pos} ${pById(r.pid).name}`).join(' · '),
-        aw:AWARDS.filter(a => race.awards[a.id]).map(a => `${a.name}: ${pById(race.awards[a.id]).name}`).concat(rs.some(r => r.qdnf) ? ['Ausfall im Qualifying: ' + rs.filter(r => r.qdnf).map(r => pById(r.pid).name).join(', ')] : []).join(' · ')}); });
-  }
-  return {sub:fmtDate(ev.date, true) + (ev.title ? ' · ' + ev.title : ''), meta:[groupName(), ch ? 'Meisterschaft: ' + ch.name : ''].filter(Boolean).join(' · '), foot:fmtDate(ev.date), blocks};
+    racesOf(ev).forEach((race, i) => blocks.push({k:'race', title:`Rennen ${i + 1}${race.track ? ' – ' + race.track : ''}`, rows:raceRows(race),
+      aw:AWARDS.filter(a => race.awards[a.id]).map(a => `${a.name}: ${pById(race.awards[a.id]).name}`).join(' · ')}));  }
+  return {sub:fmtDate(ev.date, true) + (ev.title ? ' · ' + ev.title : ''), meta:[groupName(), ch ? 'Meisterschaft: ' + ch.name : ''].filter(Boolean).join(' · '), blocks};
 }
 
 /* ---------- Fahrerprofil ---------- */
@@ -1038,7 +897,7 @@ function filterLabel(){ const s = state.season; if (s === 'all') return 'Alle Ab
   if (s.startsWith('c:')) { const c = champs.find(x => x.id === s.slice(2)); return c ? '🏆 ' + c.name : 'Meisterschaft'; } return 'Saison ' + s; }
 const Q_COLOR = '#64D2FF';
 function formSvg(list){
-  // list: [{pos, dnf, start}] chronologisch, max. 10 – Linie Rennen (Ziel) und Linie Qualifying (Start)
+  // list: [{pos, dnf, start}] chronologisch, max. 20 – Linie Rennen (Ziel) und Linie Qualifying (Start)
   if (!list.length) return '<p class="muted small" style="margin:0">Noch keine Rennen.</p>';
   const W = 340, H = 160, L = 30, R = 10, T = 12, B = 24;
   const maxP = Math.max(5, ...list.flatMap(r => [r.dnf ? 0 : r.pos, r.start || 0]));
@@ -1085,26 +944,26 @@ function profileHtml(pids){
   const trackRows = D.tracks.length ? `<div class="tablewrap"><table class="st trk"><thead><tr><th class="n">Strecke</th><th>R.</th><th>Ø Q</th><th>Ø Ziel</th><th>DNF</th><th>Ø Str.</th></tr></thead><tbody>${
       D.tracks.map(t => { const v = trackVals(t); return `<tr><td class="n">${esc(t.name)}</td><td>${t.n}</td><td>${v.q}</td><td class="pts">${v.fin}</td><td>${v.dnf}</td><td>${v.pen}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="muted small" style="margin:10px 0 0">Sortiert nach Ø Zielplatz · R. = Rennen · Ø Q = Ø Startplatz (Qualifying) · DNF = Anteil Ausfälle · Ø Str. = Strafsekunden pro Rennen</p>` : empty('Noch keine Daten.');
-  const duelRows = D.duels.map(d => `<div class="fact"><span>${pName(d.pid)}</span><span class="v" style="color:${d.w > d.l ? 'var(--ok)' : d.w < d.l ? '#ff8a80' : 'inherit'}">${d.w} : ${d.l}</span></div>`).join('') || empty('Noch keine Duelle.');
+  const duelRows = D.duels.map(d => `<div class="fact"><span>${pName(d.pid)}</span><span class="v" style="color:${duelColor(d.w, d.l) || 'inherit'}">${d.w} : ${d.l}</span></div>`).join('') || empty('Noch keine Duelle.');
   const titles = AWARDS.map(a => `<div class="fact"><span>${a.emoji} ${esc(a.name)}</span><span class="v">${titleCount(s, a.id)}</span></div>`).join('');
   return `<div class="chips pchips">${pids.map(x => `<button class="chip ${x === pid ? 'on' : ''}" data-act="profile" data-id="${x}">${pName(x)}</button>`).join('')}</div>
     <div class="tiles">${profileTiles(s).map(t => `<div class="tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join('')}</div>
-    ${fold('pr-form', 'Formkurve', formSvg(D.races.slice(-10)))}
+    ${fold('pr-form', 'Formkurve', formSvg(D.races.slice(-20)))}
     ${fold('pr-tracks', 'Strecken', trackRows)}
     ${fold('pr-duel', 'Duelle', duelRows)}
     ${fold('pr-titles', 'Titel', titles)}`;
 }
 function profileModel(pid){
   const p = pById(pid), D = profileData(pid), s = D.s, blocks = [{k:'tiles', items:profileTiles(s)}];
-  const last = D.races.slice(-10);
+  const last = D.races.slice(-20);
   if (last.length) blocks.push({k:'h', t:`Formkurve (letzte ${last.length} Rennen)`}, {k:'chart', invert:true, xl:['älter', 'neuestes Rennen'], series:[
     {name:'Rennen (Zielplatz)', color:'#FF3B30', vals:last.map(r => r.dnf ? null : r.pos), x:last.map((r, i) => r.dnf ? i : -1).filter(i => i >= 0)},
-    {name:'Qualifying (Startplatz)', color:'#1E90D6', dash:true, vals:last.map(r => r.start || null)}]});
+    {name:'Qualifying (Startplatz)', color:Q_COLOR, dash:true, vals:last.map(r => r.start || null)}]});
   if (D.tracks.length) blocks.push({k:'h', t:'Strecken (sortiert nach Ø Zielplatz)'}, {k:'table',
     cols:[{t:'Strecke', w:.34}, {t:'Rennen', w:.12, a:'r'}, {t:'Ø Quali', w:.135, a:'r'}, {t:'Ø Ziel', w:.135, a:'r'}, {t:'Ausfälle', w:.135, a:'r'}, {t:'Ø Strafe', w:.135, a:'r'}],
     rows:D.tracks.map(t => { const v = trackVals(t); return [t.name, t.n, v.q, {t:v.fin, b:true}, v.dnf, v.pen + ' s']; })});
-  if (D.duels.length) blocks.push({k:'h', t:'Duelle (vor dem anderen im Ziel)'}, {k:'kv', rows:D.duels.map(d => ({l:pById(d.pid).name, pid:d.pid, v:`${d.w} : ${d.l}`}))});
-  blocks.push({k:'h', t:'Titel'}, {k:'kv', rows:AWARDS.map(a => ({l:a.emoji + ' ' + a.name, v:String(titleCount(s, a.id))}))});  return {sub:'Fahrerprofil · ' + p.name, meta:[groupName(), filterLabel()].filter(Boolean).join(' · '), foot:'Fahrerprofil ' + p.name, blocks};
+  if (D.duels.length) blocks.push({k:'h', t:'Duelle (vor dem anderen im Ziel)'}, {k:'kv', rows:D.duels.map(d => ({l:pById(d.pid).name, pid:d.pid, v:`${d.w} : ${d.l}`, color:duelColor(d.w, d.l)}))});
+  blocks.push({k:'h', t:'Titel'}, {k:'kv', rows:AWARDS.map(a => ({l:a.emoji + ' ' + a.name, v:String(titleCount(s, a.id))}))});  return {sub:'Fahrerprofil · ' + p.name, meta:[groupName(), filterLabel()].filter(Boolean).join(' · '), blocks};
 }
 function openProfile(pid){ state.profId = pid; state.view = 'fahrer'; renderStats(); setTab('stats'); }
 
@@ -1215,12 +1074,11 @@ function renderEvening(){
   const stand = done.length ? `<div class="card"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Rennen</th></tr></thead><tbody>${
     st.map((s, i) => `<tr><td class="n">${posBadge(i + 1)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td><td>${s.wins}</td><td>${s.races}</td></tr>`).join('')}</tbody></table></div>` : '';
   const races = ev.races.map((race, i) => {
-    const rs = race.results.filter(ran).sort((a,b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos));
+    const rs = raceRows(race);
     const aw = AWARDS.filter(a => race.awards[a.id]).map(a => `${a.emoji} ${esc(a.name)}: <b>${esc(pById(race.awards[a.id]).name)}</b>`).join('<br>');
     return `<button class="card racecard ${race.open ? 'openrace' : ''}" data-act="open-race" data-id="${race.id}"><div class="row"><span class="racetitle grow">Rennen ${i + 1}${race.track ? ' · ' + esc(race.track) : ''}</span>${race.open ? '<span class="tagopen small">offen · fortsetzen ›</span>' : '<span class="muted small">Bearbeiten ›</span>'}</div>
-      <div class="res">${rs.map(r => { const g = gained(r);
-        return `<span>${posBadge(r.pos, r.dnf)} ${esc(pById(r.pid).name)} <span class="muted small">${resPoints(r)}${r.start === 1 ? ' · Pole' : ''}${r.qdnf ? ' · Quali-DNF' : ''}${g ? ` · ${g > 0 ? '▲' + g : '▼' + (-g)}` : ''}</span></span>`; }).join('') || `<span class="muted small">${race.results.filter(r => r.start).sort((a, b) => a.start - b.start).map(r => `Start P${r.start} ${esc(pById(r.pid).name)}`).join(' · ') || 'Ziel noch nicht erfasst'}</span>`}</div>
-      ${aw ? `<div class="aw">${aw}</div>` : ''}</button>`; }).join('');
+      ${rs.length ? `<div class="racegrid" style="grid-template-rows:repeat(${Math.ceil(rs.length / 2)},auto)">${rs.map(r => `<div><span class="pos ${r.dnf ? 'dnf' : r.pos <= 3 ? 'p' + r.pos : ''}">${r.p}</span><span class="rn">${pName(r.pid)}</span><span class="q">${r.q}</span></div>`).join('')}</div>`
+        : `<div class="res"><span class="muted small">${race.results.filter(r => r.start).sort((a, b) => a.start - b.start).map(r => `Start P${r.start} ${esc(pById(r.pid).name)}`).join(' · ') || 'Ziel noch nicht erfasst'}</span></div>`}      ${aw ? `<div class="aw">${aw}</div>` : ''}</button>`; }).join('');
   const raced = ev.races.map(r => r.track);
   const plan = ev.tracks.map((t, i) => { const k = raced.indexOf(t); const op = k >= 0 && ev.races[k].open; if (k >= 0) raced[k] = null;
     return `<div class="fact"><span><span class="tnum">${i + 1}.</span> ${esc(t)}</span><span class="v ${op ? 'tagopen' : k >= 0 ? 'done' : 'muted'}">${op ? 'läuft' : k >= 0 ? '✓ gefahren' : 'offen'}</span></div>`; }).join('');
@@ -1228,11 +1086,11 @@ function renderEvening(){
   const evCh = ev.champId && champs.find(c => c.id === ev.champId);
   $('ev-body').innerHTML = `${ev.title ? `<p style="margin:0 0 12px;font-weight:700">${esc(ev.title)}</p>` : ''}${evCh ? `<p class="small" style="margin:-4px 0 12px;color:var(--gold)">🏆 ${esc(evCh.name)}</p>` : ''}
     ${openR ? `<button class="btn" data-act="open-race" data-id="${openR.id}">Rennen ${ev.races.indexOf(openR) + 1} fortsetzen</button>` : ''}
-    <button class="btn ${openR ? 'sec' : ''}" data-act="new-race">＋ ${openR ? 'Weiteres Rennen' : 'Rennen'} erfassen</button>
+    <div class="actrow"><button class="btn ${openR ? 'sec' : ''}" data-act="new-race">＋ ${openR ? 'Weiteres Rennen' : 'Rennen erfassen'}</button>${done.length ? '<button class="btn sec" data-act="share" data-what="evening">Bild teilen</button>' : ''}</div>
     <h2>Strecken des Abends</h2><div class="card">${plan || '<p class="muted small" style="margin:0">Noch keine Strecken festgelegt.</p>'}
       <div style="margin-top:10px"><button class="btn sec" data-act="edit-ev">Strecken bearbeiten</button></div></div>
     ${dotd ? `<div class="dotd">⭐ Fahrer des Abends<b>${pName(dotd.pid)} · ${dotd.pts} Pkt.</b></div>` : ''}
-    ${ev.races.length ? `${stand ? `<h2>Abendwertung</h2>${stand}` : ''}<h2>Rennen</h2>${races}` : '<div class="empty">Noch kein Rennen an diesem Abend.</div>'}    ${done.length ? shareRow('evening') : ''}`;
+    ${ev.races.length ? `${stand ? `<h2>Abendwertung</h2>${stand}` : ''}<h2>Rennen</h2>${races}` : '<div class="empty">Noch kein Rennen an diesem Abend.</div>'}`;
 }
 function openEvening(id){ state.evId = id; renderEvening(); openSheet('sheet-ev'); }
 
@@ -1533,7 +1391,6 @@ document.addEventListener('click', async e => {
     case 'tab': setTab(b.dataset.tab); break;
     case 'season': state.season = b.dataset.y; renderStats(); break;
     case 'view': state.view = b.dataset.v; renderStats(); window.scrollTo(0, 0); break;
-    case 'share-pick': openSharePick(); break;
     case 'close': closeSheet(b.dataset.sheet); break;
     case 'new-evening': openEveningForm(null); break;
     case 'open-ev': openEvening(id); break;
@@ -1558,7 +1415,7 @@ document.addEventListener('click', async e => {
     case 'quick': quickTap(b.dataset.pid); break;
     case 'quick-reset': quickReset(); break;
     case 'del-race': deleteRace(); break;
-    case 'share': shareReport(b.dataset.what, b.dataset.fmt); if (!$('sheet-pick').hidden) closeSheet('sheet-pick'); break;
+    case 'share': shareReport(b.dataset.what); break;
     case 'profile': openProfile(id); break;
     case 'groups': renderGroups(); openSheet('sheet-groups'); break;
     case 'grp-pick': await switchGroup(id); closeSheet('sheet-groups'); toast(`Gruppe «${groupName()}»`); break;
