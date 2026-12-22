@@ -88,28 +88,33 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .rgrid .inp{padding:10px}
 .rgrid small{display:block;margin-bottom:4px;font-size:12px;color:var(--muted)}
-.rgrid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
-.rgrid3 .inp{padding:10px 8px}
-.rgrid3 select.inp{padding-right:24px;background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%}
-.rgrid3 small{display:block;margin-bottom:4px;font-size:12px;color:var(--muted)}
 .qchips{display:flex;flex-wrap:wrap;gap:8px}
 .qchip{display:inline-flex;align-items:center;gap:2px;padding:9px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface2);font-size:15px}
 .qchip.on{border-color:var(--accent);background:#3a1614}
 .qchip b{margin-left:8px;color:var(--accent)}
 .li .addbtn,.addbtn{padding:12px 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
-.plink{display:block;padding:0;border:0;background:none;text-align:left}
 tr.tap{cursor:pointer}
 tr.tap:active td{background:var(--surface2)}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tile{padding:10px;border-radius:10px;background:var(--surface2);text-align:center}
 .tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 .tile span{font-size:11px;color:var(--muted)}
-.badges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.badge{display:flex;gap:8px;align-items:flex-start;padding:10px;border-radius:10px;background:var(--surface2)}
-.badge i{font-style:normal;font-size:22px;line-height:1}
-.badge b{display:block;font-size:13px}
-.badge span{font-size:11px;color:var(--muted)}
-.badge.off{opacity:.35}
+.seg{display:flex;padding:3px;border-radius:11px;background:var(--surface2)}
+.seg button{flex:1;min-width:0;padding:8px 4px;border:0;border-radius:9px;background:none;color:var(--muted);font-size:14px;font-weight:600}
+.seg button.on{background:var(--accent);color:#fff}
+.sharebtn{flex:none;display:flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border:0;border-radius:11px;background:var(--surface2)}
+.sharebtn svg{width:21px;height:21px}
+.pchips{margin:4px 0 14px}
+.rname{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.steps{display:flex;gap:6px;margin-bottom:6px}
+.steps button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border:0;border-bottom:3px solid var(--line);background:none;color:var(--muted);font-size:13px;white-space:nowrap}
+.steps b{font-size:16px}
+.steps button.on{border-color:var(--accent);color:var(--text)}
+.navrow{display:flex;gap:10px;margin-top:20px}
+.navrow .btn + .btn{margin-top:0}
+.navrow .sec{flex:0 0 38%}
+.openrace{border:1px solid #5a4a12}
+.tagopen{color:var(--gold);font-weight:600}
 .sharerow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .sharerow .btn + .btn{margin-top:0}
 details.fold{margin-top:18px}
@@ -149,7 +154,6 @@ details.fold > .card{margin-top:4px}
 .grpbtn{flex:none;max-width:46%;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface2);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trk td.n{max-width:118px;overflow:hidden;text-overflow:ellipsis}
 .trk th,.trk td{padding-left:3px;padding-right:3px;font-size:13px}
-.recap{border:1px solid #5a4a12;background:linear-gradient(135deg,#2a2410,var(--surface) 70%)}
 .tabpage{animation:fade .18s ease}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 </style>
@@ -159,7 +163,6 @@ details.fold > .card{margin-top:4px}
 
 <main>
   <section id="tab-abende" class="tabpage"></section>
-  <section id="tab-wertung" class="tabpage" hidden></section>
   <section id="tab-stats" class="tabpage" hidden></section>
   <section id="tab-mehr" class="tabpage" hidden></section>
 </main>
@@ -168,7 +171,6 @@ details.fold > .card{margin-top:4px}
 
 <nav class="tabbar">
   <button data-act="tab" data-tab="abende" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h13l-2 4 2 4H5"/></svg>Abende</button>
-  <button data-act="tab" data-tab="wertung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Wertung</button>
   <button data-act="tab" data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistik</button>
   <button data-act="tab" data-tab="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Fahrer &amp; Mehr</button>
 </nav>
@@ -198,6 +200,7 @@ details.fold > .card{margin-top:4px}
     <label class="f" for="evf-champ">Meisterschaft (optional)</label>
     <select class="inp" id="evf-champ"></select>
     <label class="f">Wer fährt mit?</label>
+    <p class="muted small" style="margin:0 2px 8px">Kommt jemand später dazu oder geht früher: hier oder direkt beim nächsten Rennen an- oder abwählen. Gefahrene Rennen bleiben erhalten.</p>
     <div id="evf-players"></div>
     <label class="f">Strecken des Abends (Reihenfolge)</label>
     <div class="card" id="evf-tracks"></div>
@@ -209,23 +212,36 @@ details.fold > .card{margin-top:4px}
 <!-- Rennen erfassen -->
 <div class="sheet top" id="sheet-race" hidden>
   <div class="sheet-head">
-    <button class="hbtn l" data-act="close" data-sheet="sheet-race">Abbrechen</button>
+    <button class="hbtn l" data-act="race-close" id="race-close">Abbrechen</button>
     <h3 id="race-title">Rennen</h3>
     <button class="hbtn r" data-act="save-race">Sichern</button>
   </div>
   <div class="sheet-body">
-    <label class="f" for="race-track">Strecke</label>
-    <select class="inp" id="race-track"></select>
-    <details class="fold" id="fold-quick"><summary>Schnelleingabe Zieleinlauf</summary>
-    <div class="card"><p class="muted small" style="margin:0 0 10px">In Zielreihenfolge antippen – jeder bekommt den nächsten freien Platz. Nochmals tippen entfernt den Platz. Bei KI-Autos dazwischen den Platz unten anpassen.</p>
-      <div class="qchips" id="race-quick"></div>
-      <button class="linkbtn" data-act="quick-reset">Zielplätze zurücksetzen</button></div></details>
-    <h2>Resultate</h2>
-    <p class="muted small" style="margin:0 2px 10px">Start = Startplatz (optional, für Pole und gutgemachte Plätze). Ziel = Endergebnis nach Strafen. Ohne Zielplatz = nicht gefahren.</p>
-    <div id="race-rows"></div>
-    <h2>Titel</h2>
-    <div class="card" id="race-awards"></div>
-    <div style="margin-top:20px"><button class="btn danger" id="race-del" data-act="del-race">Rennen löschen</button></div>
+    <div class="steps" id="race-steps"></div>
+    <div id="race-s1">
+      <label class="f" for="race-track">Strecke</label>
+      <select class="inp" id="race-track"></select>
+      <label class="f">Wer fährt mit?</label>
+      <div class="qchips" id="race-who"></div>
+      <p class="muted small" id="race-whohint" style="margin:8px 2px 0"></p>
+    </div>
+    <div id="race-quickbox"><details class="fold" id="fold-quick"><summary id="race-quicktitle">Schnelleingabe</summary>
+      <div class="card"><p class="muted small" style="margin:0 0 10px">Der Reihe nach antippen – jeder bekommt den nächsten freien Platz. Nochmals tippen entfernt den Platz. Bei KI-Autos dazwischen den Platz unten anpassen.</p>
+        <div class="qchips" id="race-quick"></div>
+        <button class="linkbtn" data-act="quick-reset">Plätze zurücksetzen</button></div></details></div>
+    <div id="race-s1b">
+      <h2>Startplätze</h2>
+      <p class="muted small" style="margin:0 2px 10px">Optional, für Pole und gutgemachte Plätze. Bei einem Ausfall im Qualifying kannst du den Startplatz trotzdem wählen.</p>
+      <div id="race-qrows"></div>
+    </div>
+    <div id="race-s2"><h2>Titel</h2><div class="card" id="race-awards"></div></div>
+    <div id="race-s3">
+      <h2>Ziel und Strafe</h2>
+      <p class="muted small" style="margin:0 2px 10px">Ziel = Endergebnis nach Strafen.</p>
+      <div id="race-rows"></div>
+    </div>
+    <div class="navrow" id="race-nav"></div>
+    <div style="margin-top:14px"><button class="btn danger" id="race-del" data-act="del-race">Rennen löschen</button></div>
   </div>
 </div>
 
@@ -249,16 +265,6 @@ details.fold > .card{margin-top:4px}
   </div>
 </div>
 
-<!-- Fahrerprofil -->
-<div class="sheet top" id="sheet-profile" hidden>
-  <div class="sheet-head">
-    <button class="hbtn l" data-act="close" data-sheet="sheet-profile">‹ Zurück</button>
-    <h3 id="prof-title">Fahrer</h3>
-    <span class="hbtn"></span>
-  </div>
-  <div class="sheet-body" id="prof-body"></div>
-</div>
-
 <!-- Gruppen -->
 <div class="sheet top" id="sheet-groups" hidden>
   <div class="sheet-head">
@@ -267,6 +273,16 @@ details.fold > .card{margin-top:4px}
     <span class="hbtn"></span>
   </div>
   <div class="sheet-body" id="groups-body"></div>
+</div>
+
+<!-- Teilen: Ansicht oder Saisonrückblick -->
+<div class="sheet top" id="sheet-pick" hidden>
+  <div class="sheet-head">
+    <button class="hbtn l" data-act="close" data-sheet="sheet-pick">Schliessen</button>
+    <h3>Teilen</h3>
+    <span class="hbtn"></span>
+  </div>
+  <div class="sheet-body" id="pick-body"></div>
 </div>
 
 <!-- Teilen erneut -->
@@ -326,7 +342,7 @@ const MAX_POS = 22;
 
 /* ---------- Zustand ---------- */
 let players = [], evenings = [], settings = {}, lastBackup = null, champs = [], groups = [];
-const state = { tab:'abende', season:'all', evId:null, raceId:null, raceDnf:{}, plId:null, plColor:null, evfPids:[], evfTracks:[], evfId:null };
+const state = { tab:'abende', season:'all', evId:null, raceId:null, rf:null, view:'rang', profId:null, plId:null, plColor:null, evfPids:[], evfTracks:[], evfId:null };
 
 /* ---------- Helfer ---------- */
 const $ = id => document.getElementById(id);
@@ -374,10 +390,12 @@ function raceWinner(race){ if (race.awards && race.awards.winner) return race.aw
   const p1 = race.results.find(r => r.pos === 1 && !r.dnf); return p1 ? p1.pid : null; }
 function resPoints(r){ return (r.dnf || !r.pos) ? 0 : (Number(settings.points[r.pos - 1]) || 0); }
 const ran = r => !!(r.pos || r.dnf);
+/* Nur fertig erfasste Rennen zählen (race.open = zwischengespeichert, seit v9) */
+const racesOf = ev => ev.races.filter(r => !r.open);
 function evPids(ev){ const s = new Set(ev.pids); ev.races.forEach(r => r.results.forEach(x => s.add(x.pid))); return [...s]; }
 function eveningStandings(ev){
   const m = {}; evPids(ev).forEach(pid => m[pid] = {pid, pts:0, wins:0, races:0, best:99});
-  ev.races.forEach(race => { const w = raceWinner(race); if (w && m[w]) m[w].wins++;
+  racesOf(ev).forEach(race => { const w = raceWinner(race); if (w && m[w]) m[w].wins++;
     race.results.forEach(r => { if (!ran(r)) return; const s = m[r.pid]; s.races++; s.pts += resPoints(r);
       if (r.pos && r.pos < s.best) s.best = r.pos; }); });
   return Object.values(m).sort((a,b) => b.pts - a.pts || b.wins - a.wins || a.best - b.best);
@@ -389,15 +407,15 @@ function filteredEvs(){ const s = state.season, evs = GE();
   if (s.startsWith('c:')) return evs.filter(e => e.champId === s.slice(2));
   return evs.filter(e => e.date.startsWith(s)); }
 const gained = r => (r.start && r.pos && !r.dnf) ? r.start - r.pos : null;
-const blankAgg = pid => ({pid, races:0, pts:0, wins:0, pod:0, dnf:0, posSum:0, posN:0, posList:[], best:null, pen:0, evWins:0, evs:0, evRaced:0, poles:0, startSum:0, startN:0, gain:0, aw:{}});
+const blankAgg = pid => ({pid, races:0, pts:0, wins:0, pod:0, dnf:0, qdnf:0, posSum:0, posN:0, posList:[], best:null, pen:0, evWins:0, evs:0, evRaced:0, poles:0, startSum:0, startN:0, gain:0, aw:{}});
 function aggregate(evs){
   const m = {};
   const get = pid => m[pid] || (m[pid] = blankAgg(pid));
   sortedEvs(evs).forEach(ev => {
     evPids(ev).forEach(pid => get(pid).evs++);
     const racedHere = new Set();
-    ev.races.forEach(race => {
-      race.results.forEach(r => { if (!ran(r)) return; const s = get(r.pid); racedHere.add(r.pid);
+    racesOf(ev).forEach(race => {
+      race.results.forEach(r => { if (!ran(r)) return; const s = get(r.pid); racedHere.add(r.pid); if (r.qdnf) s.qdnf++;
         s.races++; s.pts += resPoints(r); s.pen += Number(r.pen) || 0;
         if (r.start) { s.startSum += r.start; s.startN++; if (r.start === 1) s.poles++; }
         const g = gained(r); if (g !== null) s.gain += g;
@@ -698,9 +716,9 @@ function shareReport(what, fmt){
     let m, name;
     if (what === 'evening') { const ev = curEv(); if (!ev) return; m = eveningModel(ev); name = 'Rennabend-' + ev.date; }
     else if (what === 'profile') { m = profileModel(state.profId); name = 'Fahrer-' + pById(state.profId).name + '-' + todayISO(); }
-    else if (what === 'stats') { m = statsModel(); name = 'Statistik-' + todayISO(); }
+    else if (what === 'stats') { m = statsModel(); name = 'Bestenliste-' + todayISO(); }
     else if (what === 'recap') { m = recapModel(); name = 'Saisonrückblick-' + filterLabel(); }
-    else { m = wertungModel(); name = 'Wertung-' + todayISO(); }
+    else { m = wertungModel(); name = 'Rangliste-' + todayISO(); }
     const bytes = fmt === 'pdf' ? reportPdf(m) : reportImage(m);
     f = new File([bytes], name.replace(/[^\p{L}\p{N}_-]+/gu, '-') + '.' + fmt, {type: fmt === 'pdf' ? 'application/pdf' : 'image/png'});
   } catch(e){ console.error(e); alert('Datei konnte nicht erstellt werden.'); return; }
@@ -760,43 +778,41 @@ function renderAbende(){
     const w = eveningWinner(ev);
     return `<button class="card evcard" data-act="open-ev" data-id="${ev.id}"><div class="row">
       <div class="grow"><div class="evdate">${esc(fmtDate(ev.date))}</div>
-      <div class="muted small">${ev.title ? esc(ev.title) + ' · ' : ''}${ev.races.length} Rennen · ${evPids(ev).length} Fahrer</div></div>
+      <div class="muted small">${ev.title ? esc(ev.title) + ' · ' : ''}${racesOf(ev).length} Rennen${ev.races.some(r => r.open) ? ' · <span class="tagopen">1 offen</span>' : ''} · ${evPids(ev).length} Fahrer</div></div>
       ${w ? `<div class="evwin">🏆 ${esc(pById(w.pid).name)}<div class="muted small">${w.pts} Pkt.</div></div>` : ''}</div></button>`;
   }).join('') + '<div style="height:70px"></div>';
 }
 
-/* ---------- Render: Wertung ---------- */
+/* ---------- Filter ---------- */
 function seasonChips(){
   const ys = years();
   const evs = GE(); const cs = GC().filter(c => evs.some(e => e.champId === c.id));
-  return `<div class="subhead"><div class="chips"><button class="chip ${state.season === 'all' ? 'on' : ''}" data-act="season" data-y="all">Alle Abende</button>${
+  return `<div class="chips"><button class="chip ${state.season === 'all' ? 'on' : ''}" data-act="season" data-y="all">Alle Abende</button>${
     cs.map(c => `<button class="chip ${state.season === 'c:' + c.id ? 'on' : ''}" data-act="season" data-y="c:${c.id}">🏆 ${esc(c.name)}</button>`).join('')}${
-    ys.map(y => `<button class="chip ${state.season === y ? 'on' : ''}" data-act="season" data-y="${y}">Saison ${y}</button>`).join('')}</div></div>`;
+    ys.map(y => `<button class="chip ${state.season === y ? 'on' : ''}" data-act="season" data-y="${y}">Saison ${y}</button>`).join('')}</div>`;
 }
 function posBadge(pos, dnf){ if (dnf) return '<span class="pos dnf">DNF</span>'; return `<span class="pos ${pos <= 3 ? 'p' + pos : ''}">${pos}</span>`; }
-function renderWertung(){
-  const el = $('tab-wertung'); const evs = filteredEvs(); const st = aggregate(evs).filter(s => s.races || s.evs);
-  if (!st.length) { el.innerHTML = seasonChips() + `<div class="empty"><b>Noch keine Resultate</b>Sobald Rennen erfasst sind, erscheint hier die Fahrerwertung.</div>`; return; }
-  const rows = st.map((s, i) => `<tr class="tap" data-act="profile" data-id="${s.pid}"><td class="n">${posBadge(i + 1)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td>
-    <td>${s.wins}</td><td>${s.pod}</td><td>${s.poles}</td><td>${s.aw.fl || 0}</td><td>${s.posN ? (s.posSum / s.posN).toFixed(1).replace('.', ',') : '–'}</td><td>${s.dnf}</td><td>${s.evWins}</td><td>${s.races}</td></tr>`).join('');
-  const evList = sortedEvs(evs).reverse().map(ev => { const w = eveningWinner(ev);
-    return `<div class="fact"><span>${esc(fmtDate(ev.date))}</span><span class="v">${w ? pName(w.pid) + ' · ' + w.pts : '–'}</span></div>`; }).join('');
-  el.innerHTML = seasonChips() + `<div class="card"><div class="tablewrap"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Podest</th><th>Pole</th><th>SR</th><th>Ø Pl.</th><th>DNF</th><th>🏆</th><th>Rennen</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="muted small" style="margin:10px 0 0">Fahrer antippen für das Profil · Siege = Titel «Rennsieger» (sonst Platz 1) · Pole = Startplatz 1 · SR = schnellste Runde · 🏆 = Fahrer des Abends (meiste Punkte am Abend) · Ø Pl. ohne Ausfälle</p></div>
-    <h2>⭐ Fahrer des Abends</h2><div class="card">${evList}</div>${shareRow('wertung')}`;
-}
 
 /* ---------- Render: Statistik ---------- */
 const f1 = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
 const avgS = (sum, n) => n ? f1(sum / n) : '–';
 const MEDAL_E = ['🥇', '🥈', '🥉'];
-const top3Html = list => list.length ? list.map((x, i) => `${MEDAL_E[i]} ${esc(pById(x.pid).name)} ${x.n}`).join(' · ') : '<span class="muted">–</span>';
-const top3Txt = list => list.length ? list.map((x, i) => `${i + 1}. ${pById(x.pid).name} ${x.n}`).join(' · ') : '–';
+const namesOf = pids => pids.map(p => pById(p).name).join(' & ');
+const onePid = pids => pids.length === 1 ? pids[0] : null;
+/* Rangliste der besten drei Plätze: gleiche Zahl = gleicher Platz, danach geht es wie im Sport weiter (1, 1, 3) → [{r, n, pids}] */
+function top3(list){
+  const l = list.filter(x => x.n > 0).sort((a, b) => b.n - a.n), out = [];
+  l.forEach((x, i) => { const g = out[out.length - 1]; if (g && g.n === x.n) g.pids.push(x.pid); else if (i < 3) out.push({r:i + 1, n:x.n, pids:[x.pid]}); else l.length = i; });
+  return out; }
+const top3Html = list => list.length ? list.map(x => `<div>${MEDAL_E[x.r - 1]} ${esc(namesOf(x.pids))}&nbsp;${x.n}</div>`).join('') : '<span class="muted">–</span>';
+const top3Txt = list => list.length ? list.map(x => `${x.r}. ${namesOf(x.pids)} ${x.n}`).join(' · ') : '–';
+/* Bester Wert, bei Gleichstand alle */
+function bestOf(list){ const m = Math.max(...list.map(x => x.n)); return {n:m, pids:list.filter(x => Math.abs(x.n - m) < 1e-9).map(x => x.pid)}; }
 /* Aufklappbarer Abschnitt; Zustand in settings.folds[key] (Standard offen) */
 function fold(key, title, inner){ const open = settings.folds[key] !== false;
   return `<details class="fold" data-fold="${key}" ${open ? 'open' : ''}><summary>${title}</summary><div class="card">${inner}</div></details>`; }
 function pointsSeries(evs, pids){
-  const list = sortedEvs(evs).filter(e => e.races.length); const series = {}, cum = {};
+  const list = sortedEvs(evs).filter(e => racesOf(e).length); const series = {}, cum = {};
   pids.forEach(p => { series[p] = []; cum[p] = 0; });
   list.forEach(ev => { const m = {}; eveningStandings(ev).forEach(s => m[s.pid] = s.pts); pids.forEach(p => { cum[p] += m[p] || 0; series[p].push(cum[p]); }); });
   return {n:list.length, list, series, cum, xl: list.length ? [fmtDate(list[0].date), fmtDate(list[list.length - 1].date)] : []};
@@ -820,7 +836,7 @@ function chartSvg(evs, st){
 }
 function h2hData(evs, pids){
   const w = {}; pids.forEach(a => { w[a] = {}; pids.forEach(b => w[a][b] = 0); });
-  evs.forEach(ev => ev.races.forEach(race => { const rs = race.results.filter(ran);
+  evs.forEach(ev => racesOf(ev).forEach(race => { const rs = race.results.filter(ran);
     rs.forEach(a => rs.forEach(b => { if (a === b || !w[a.pid] || !(b.pid in w[a.pid])) return;
       if (!a.dnf && (b.dnf || a.pos < b.pos)) w[a.pid][b.pid]++; })); }));
   return w;
@@ -836,17 +852,19 @@ function h2hTable(evs, pids){
 }
 function trackData(evs){
   const t = {};
-  sortedEvs(evs).forEach(ev => ev.races.forEach(race => { const name = (race.track || '').trim() || 'Ohne Strecke';
+  sortedEvs(evs).forEach(ev => racesOf(ev).forEach(race => { const name = (race.track || '').trim() || 'Ohne Strecke';
     const d = t[name] || (t[name] = {name, races:0, wins:{}}); d.races++;
     const w = raceWinner(race); if (w) d.wins[w] = (d.wins[w] || 0) + 1; }));
   return Object.values(t);
 }
+/* Rennsieger zählt wie «Siege»: ausgewählter Titel, sonst Platz 1 */
+const titleCount = (s, id) => id === 'winner' ? s.wins : s.aw[id] || 0;
 /* Rekorde = Ø pro Abend (geteilt durch die Abende, an denen der Fahrer gefahren ist) */
 function statsData(evs){
   const all = aggregate(evs), st = all.filter(s => s.races), pids = st.map(s => s.pid);
   const records = [];
-  const rec = (l, fn, fmt) => { const b = st.filter(s => s.evRaced).map(s => ({pid:s.pid, x:fn(s) / s.evRaced})).filter(o => o.x > 0).sort((a, b) => b.x - a.x)[0];
-    if (b) records.push({l, pid:b.pid, v:fmt(b.x)}); };
+  const rec = (l, fn, fmt) => { const c = st.filter(s => s.evRaced).map(s => ({pid:s.pid, n:fn(s) / s.evRaced})).filter(o => o.n > 0);
+    if (c.length) { const b = bestOf(c); records.push({l, pids:b.pids, v:fmt(b.n)}); } };
   rec('Meiste Punkte pro Abend', s => s.pts, v => 'Ø ' + f1(v));
   rec('Meiste Siege pro Abend', s => s.wins, v => 'Ø ' + f1(v));
   rec('Meiste Poles pro Abend', s => s.poles, v => 'Ø ' + f1(v));
@@ -855,56 +873,79 @@ function statsData(evs){
   rec('Strafenkönig (Strafsekunden pro Abend)', s => s.pen, v => 'Ø ' + f1(v) + ' s');
   const sd = s => { const n = s.posList.length, m = s.posSum / n; return Math.sqrt(s.posList.reduce((a, p) => a + (p - m) ** 2, 0) / n); };
   const k = st.filter(s => s.posList.length >= 3).sort((a, b) => sd(a) - sd(b) || a.posSum / a.posN - b.posSum / b.posN)[0];
-  if (k) records.push({l:'Konstantester Fahrer', pid:k.pid, v:`Ø P${f1(k.posSum / k.posN)} ± ${f1(sd(k))}`});
-  const top = (list, fn) => list.map(s => ({pid:s.pid, n:fn(s)})).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 3);
-  const titles = AWARDS.map(a => ({e:a.emoji, name:a.name, top:top(all, s => s.aw[a.id] || 0)}));
+  if (k) records.push({l:'Konstantester Fahrer', pids:[k.pid], v:`Ø P${f1(k.posSum / k.posN)} ± ${f1(sd(k))}`});
+  const top = (list, fn) => top3(list.map(s => ({pid:s.pid, n:fn(s)})));
+  const titles = AWARDS.map(a => ({e:a.emoji, name:a.name, top:top(all, s => titleCount(s, a.id))}));
   titles.push({e:'⭐', name:'Fahrer des Abends', top:top(all, s => s.evWins)});
   const tracks = trackData(evs).sort((a, b) => (a.name === 'Ohne Strecke') - (b.name === 'Ohne Strecke') || a.name.localeCompare(b.name, 'de'))
-    .map(t => ({name:t.name, races:t.races, top:Object.entries(t.wins).map(([pid, n]) => ({pid, n})).sort((a, b) => b.n - a.n).slice(0, 3)}));
+    .map(t => ({name:t.name, races:t.races, top:top3(Object.entries(t.wins).map(([pid, n]) => ({pid, n})))}));
   return {all, st, pids, records, titles, tracks};
 }
+/* ---------- Render: Statistik (seit v9 ein Tab mit drei Ansichten: Rangliste, Fahrer, Bestenliste) ---------- */
+const VIEWS = [['rang', 'Rangliste'], ['fahrer', 'Fahrer'], ['best', 'Bestenliste']];
+const statPids = evs => aggregate(evs).filter(s => s.races || s.evs).map(s => s.pid);
 function renderStats(){
-  const el = $('tab-stats'); const evs = filteredEvs(); const D = statsData(evs);
-  if (!D.st.length) { el.innerHTML = seasonChips() + `<div class="empty"><b>Noch keine Statistik</b>Erfasse zuerst ein paar Rennen.</div>`; return; }
-  const rec = D.records.map(r => `<div class="fact"><span>${esc(r.l)}</span><span class="v">${pName(r.pid)} · ${esc(r.v)}</span></div>`).join('')
+  const el = $('tab-stats'), evs = filteredEvs(), pids = statPids(evs);
+  if (!pids.includes(state.profId)) state.profId = pids[0] || null;
+  const any = evs.some(ev => racesOf(ev).length);
+  el.innerHTML = `<div class="subhead">${seasonChips()}<div class="row" style="margin-top:10px"><div class="seg grow">${VIEWS.map(([k, t]) => `<button class="${state.view === k ? 'on' : ''}" data-act="view" data-v="${k}">${t}</button>`).join('')}</div>
+    ${any ? '<button class="sharebtn" data-act="share-pick" aria-label="Teilen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button>' : ''}</div></div>` +
+    (!any ? '<div class="empty"><b>Noch keine Statistik</b>Erfasse zuerst ein paar Rennen.</div>'
+      : state.view === 'fahrer' ? profileHtml(pids) : state.view === 'best' ? bestHtml(evs) : rangHtml(evs));
+  const on = el.querySelector('.pchips .on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
+}
+function rangHtml(evs){
+  const st = aggregate(evs).filter(s => s.races || s.evs), raced = st.filter(s => s.races);
+  const rows = st.map((s, i) => `<tr class="tap" data-act="profile" data-id="${s.pid}"><td class="n">${posBadge(i + 1)}</td><td class="n rname">${pName(s.pid)}</td><td class="pts">${s.pts}</td>
+    <td>${s.wins}</td><td>${s.pod}</td><td>${avgS(s.posSum, s.posN)}</td><td class="muted">›</td></tr>`).join('');
+  return `<div class="card"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Punkte</th><th>Siege</th><th>Podest</th><th>Ø Platz</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted small" style="margin:10px 0 0">Fahrer antippen für alle Details · Ø Platz ohne Ausfälle</p></div>` +
+    fold('st-chart', 'Punkteverlauf', chartSvg(evs, raced)) +
+    fold('st-duel', 'Duelle (jeder gegen jeden)', h2hTable(evs, raced.map(s => s.pid)));
+}
+function bestHtml(evs){
+  const D = statsData(evs);
+  const rec = D.records.map(r => `<div class="fact"><span>${esc(r.l)}</span><span class="v">${r.pids.map(pName).join('<br>')}<div class="muted small" style="font-weight:400">${esc(r.v)}</div></span></div>`).join('')
     + '<p class="muted small" style="margin:10px 0 0">Ø pro Abend = Summe geteilt durch die Abende, an denen der Fahrer gefahren ist. Konstantester Fahrer = kleinste Streuung der Zielplätze (± , mind. 3 Zielankünfte).</p>';
-  const titles = D.titles.map(t => `<div class="fact"><span>${t.e} ${esc(t.name)}</span><span class="v small">${top3Html(t.top)}</span></div>`).join('');
-  const tracks = D.tracks.map(t => `<div class="fact"><span>${esc(t.name)} <span class="muted small">· ${t.races}×</span></span><span class="v small">${top3Html(t.top)}</span></div>`).join('');
-  el.innerHTML = seasonChips() +
-    `<div class="card recap"><div class="row"><span style="font-size:26px">🏆</span><div class="grow"><b>Saisonrückblick</b><div class="muted small">${esc(filterLabel())} · Champion, Endstand, Highlights, beste Strecken und Titel</div></div></div>
-      <div class="sharerow" style="margin-top:12px"><button class="btn" data-act="share" data-what="recap" data-fmt="png">Bild teilen</button><button class="btn sec" data-act="share" data-what="recap" data-fmt="pdf">PDF teilen</button></div></div>` +
-    fold('st-chart', 'Punkteverlauf', chartSvg(evs, D.st)) +
+  const facts = list => list.map(t => `<div class="fact"><span>${esc(t.l)}${t.s ? ` <span class="muted small">· ${esc(t.s)}</span>` : ''}</span><span class="v small">${top3Html(t.top)}</span></div>`).join('');
+  return fold('st-titles', 'Titel (Top 3)', facts(D.titles.map(t => ({l:t.e + '\u00a0' + t.name, top:t.top})))) +
     fold('st-rec', 'Rekorde (Ø pro Abend)', rec) +
-    fold('st-duel', 'Duelle (Head-to-Head)', h2hTable(evs, D.pids)) +
-    fold('st-titles', 'Titel (Top 3)', titles) +
-    fold('st-tracks', 'Strecken (Top 3 Rennsiege)', tracks || '<p class="muted small" style="margin:0">Noch keine Strecken.</p>') +
-    shareRow('stats');
+    fold('st-tracks', 'Strecken (Top 3 Rennsiege)', facts(D.tracks.map(t => ({l:t.name, s:t.races + '×', top:t.top}))) || '<p class="muted small" style="margin:0">Noch keine Strecken.</p>');
+}
+/* Teilen: aktuelle Ansicht oder Saisonrückblick, je als Bild oder PDF */
+const VIEW_REPORT = {rang:'wertung', fahrer:'profile', best:'stats'};
+function openSharePick(){
+  const card = (t, sub, what) => `<div class="card"><b>${esc(t)}</b><div class="muted small">${esc(sub)}</div>${shareRow(what)}</div>`;
+  const view = VIEWS.find(v => v[0] === state.view)[1];
+  $('pick-body').innerHTML = `<p class="muted small" style="margin:0 2px 12px">Auswertung: ${esc(filterLabel())}</p>` +
+    card('Diese Ansicht: ' + (state.view === 'fahrer' ? pById(state.profId).name : view), state.view === 'rang' ? 'Rangliste mit allen Spalten, Punkteverlauf und Duelle' : state.view === 'fahrer' ? 'Kacheln, Formkurve, Strecken, Duelle und Titel' : 'Titel, Rekorde und Strecken', VIEW_REPORT[state.view]) +
+    card('🏆 Saisonrückblick', 'Champion, Endstand, Highlights, beste Strecken und Titel', 'recap');
+  openSheet('sheet-pick');
 }
 function statsModel(){
   const evs = filteredEvs(), D = statsData(evs), blocks = [];
-  const ps = pointsSeries(evs, D.pids);
-  if (ps.n) blocks.push({k:'h', t:'Punkteverlauf'}, {k:'chart', xl:ps.xl, series:D.pids.map(p => ({name:`${pById(p).name} ${ps.cum[p]}`, color:pById(p).color, vals:ps.series[p]}))});
-  if (D.records.length) blocks.push({k:'h', t:'Rekorde (Ø pro Abend)'}, {k:'kv', rows:D.records.map(r => ({l:r.l, v:`${pById(r.pid).name} · ${r.v}`, vpid:r.pid}))});
-  if (D.pids.length > 1) { const w = h2hData(evs, D.pids);
-    blocks.push({k:'h', t:'Duelle (Zeile gegen Spalte)'}, {k:'table', cols:[{t:'', w:.3}].concat(D.pids.map(p => ({t:pById(p).name.slice(0, 4), w:.7 / D.pids.length, a:'c'}))),
-      rows:D.pids.map(a => [{t:pById(a).name, pid:a}].concat(D.pids.map(b => a === b ? {t:'·', color:'#8D919C'} : {t:`${w[a][b]}:${w[b][a]}`, b:true, color:w[a][b] > w[b][a] ? '#1FA04C' : w[a][b] < w[b][a] ? '#E0433A' : null})))}); }
   blocks.push({k:'h', t:'Titel (Top 3)'}, {k:'kv', rows:D.titles.map(t => ({l:t.e + ' ' + t.name, v:top3Txt(t.top)}))});
-  if (D.tracks.length) blocks.push({k:'h', t:'Strecken (Top 3 Rennsiege)'}, {k:'kv', rows:D.tracks.map(t => ({l:`${t.name} (${t.races}×)`, v:top3Txt(t.top)}))});  return {sub:'Statistik · ' + filterLabel(), meta:groupName(), foot:'Statistik', blocks};
+  if (D.records.length) blocks.push({k:'h', t:'Rekorde (Ø pro Abend)'}, {k:'kv', rows:D.records.map(r => ({l:r.l, v:`${namesOf(r.pids)} · ${r.v}`, vpid:onePid(r.pids)}))});
+  if (D.tracks.length) blocks.push({k:'h', t:'Strecken (Top 3 Rennsiege)'}, {k:'kv', rows:D.tracks.map(t => ({l:`${t.name} (${t.races}×)`, v:top3Txt(t.top)}))});
+  return {sub:'Bestenliste · ' + filterLabel(), meta:groupName(), foot:'Bestenliste', blocks};
 }
 function wertungModel(){
-  const evs = filteredEvs(), st = aggregate(evs).filter(s => s.races || s.evs);
+  const evs = filteredEvs(), st = aggregate(evs).filter(s => s.races || s.evs), pids = st.filter(s => s.races).map(s => s.pid);
   const cols = [{t:'', w:.07}, {t:'Fahrer', w:.25}, {t:'Pkt', w:.08, a:'r'}, {t:'Siege', w:.08, a:'r'}, {t:'Pod.', w:.075, a:'r'}, {t:'Pole', w:.07, a:'r'}, {t:'SR', w:.06, a:'r'}, {t:'Ø Pl.', w:.08, a:'r'}, {t:'DNF', w:.065, a:'r'}, {t:'FdA', w:.065, a:'r'}, {t:'Rennen', w:.1, a:'r'}];
   const rows = st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid, b:i === 0}, {t:s.pts, b:true}, s.wins, s.pod, s.poles, s.aw.fl || 0, avgS(s.posSum, s.posN), s.dnf, s.evWins, s.races]);
-  const blocks = [{k:'h', t:'Fahrerwertung'}, {k:'table', cols, rows},
+  const blocks = [{k:'h', t:'Rangliste'}, {k:'table', cols, rows},
     {k:'p', t:'Siege = Titel «Rennsieger» (sonst Platz 1) · Pod. = Podest · Pole = Startplatz 1 · SR = schnellste Runde · Ø Pl. ohne Ausfälle · FdA = Fahrer des Abends (meiste Punkte am Abend)'}];
-  const evRows = sortedEvs(evs).reverse().filter(ev => ev.races.length).map(ev => { const w = eveningWinner(ev); return {l:fmtDate(ev.date) + (ev.title ? ' · ' + ev.title : ''), v:w ? `${pById(w.pid).name} · ${w.pts} Pkt.` : '–', vpid:w ? w.pid : null}; });
-  if (evRows.length) blocks.push({k:'h', t:'Fahrer des Abends'}, {k:'kv', rows:evRows});
-  return {sub:'Wertung · ' + filterLabel(), meta:groupName(), foot:'Wertung', blocks};
+  const ps = pointsSeries(evs, pids);
+  if (ps.n) blocks.push({k:'h', t:'Punkteverlauf'}, {k:'chart', xl:ps.xl, series:pids.map(p => ({name:`${pById(p).name} ${ps.cum[p]}`, color:pById(p).color, vals:ps.series[p]}))});
+  if (pids.length > 1) { const w = h2hData(evs, pids);
+    blocks.push({k:'h', t:'Duelle (Zeile gegen Spalte)'}, {k:'table', cols:[{t:'', w:.3}].concat(pids.map(p => ({t:pById(p).name.slice(0, 4), w:.7 / pids.length, a:'c'}))),
+      rows:pids.map(a => [{t:pById(a).name, pid:a}].concat(pids.map(b => a === b ? {t:'·', color:'#8D919C'} : {t:`${w[a][b]}:${w[b][a]}`, b:true, color:w[a][b] > w[b][a] ? '#1FA04C' : w[a][b] < w[b][a] ? '#E0433A' : null})))}); }
+  return {sub:'Rangliste · ' + filterLabel(), meta:groupName(), foot:'Rangliste', blocks};
 }
 /* Saisonrückblick (seit v7): Zusammenfassung des aktuellen Filters (Saison, Meisterschaft oder alle Abende) */
 function recapModel(){
-  const evs = filteredEvs().filter(e => e.races.length), D = statsData(evs), st = D.st, blocks = [];
-  const races = evs.reduce((a, e) => a + e.races.length, 0);
+  const evs = filteredEvs().filter(e => racesOf(e).length), D = statsData(evs), st = D.st, blocks = [];
+  const races = evs.reduce((a, e) => a + racesOf(e).length, 0);
   const tracks = trackData(evs).filter(t => t.name !== 'Ohne Strecke');
   const sum = k => st.reduce((a, s) => a + (s[k] || 0), 0);
   const champ = st[0];
@@ -915,7 +956,7 @@ function recapModel(){
       rows:st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid, b:i === 0}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, s.wins, s.evWins, s.races])}); }
   // Highlights
   const hl = [];
-  const most = (l, fn, fmt) => { const b = st.map(s => ({pid:s.pid, n:fn(s)})).filter(x => x.n > 0).sort((a, b) => b.n - a.n)[0]; if (b) hl.push({l, v:`${pById(b.pid).name} · ${fmt ? fmt(b.n) : b.n}`, vpid:b.pid}); };
+  const most = (l, fn, fmt) => { const c = st.map(s => ({pid:s.pid, n:fn(s)})).filter(x => x.n > 0); if (c.length) { const b = bestOf(c); hl.push({l, v:`${namesOf(b.pids)} · ${fmt ? fmt(b.n) : b.n}`, vpid:onePid(b.pids)}); } };
   most('Meiste Siege', s => s.wins);
   most('Meiste Poles', s => s.poles);
   most('Meiste Male Fahrer des Abends', s => s.evWins);
@@ -924,19 +965,19 @@ function recapModel(){
   most('Meiste Plätze gutgemacht', s => s.gain, v => '+' + v);
   most('Bruchpilot (Ausfälle)', s => s.dnf);
   most('Strafenkönig', s => s.pen, v => num(v) + ' s');
-  const kr = D.records.find(r => r.l === 'Konstantester Fahrer'); if (kr) hl.push({l:kr.l, v:`${pById(kr.pid).name} · ${kr.v}`, vpid:kr.pid});
+  const kr = D.records.find(r => r.l === 'Konstantester Fahrer'); if (kr) hl.push({l:kr.l, v:`${namesOf(kr.pids)} · ${kr.v}`, vpid:onePid(kr.pids)});
   const fav = tracks.slice().sort((a, b) => b.races - a.races || a.name.localeCompare(b.name, 'de'))[0];
   if (fav) hl.push({l:'Meistgefahrene Strecke', v:`${fav.name} · ${fav.races}×`});
   if (hl.length) blocks.push({k:'h', t:'Highlights'}, {k:'kv', rows:hl});
   // Beste Strecke pro Fahrer (Ø Zielplatz)
   const bt = st.map(s => { const tr = {};
-    evs.forEach(ev => ev.races.forEach(race => { const r = race.results.find(x => x.pid === s.pid); const name = (race.track || '').trim();
+    evs.forEach(ev => racesOf(ev).forEach(race => { const r = race.results.find(x => x.pid === s.pid); const name = (race.track || '').trim();
       if (!r || !ran(r) || r.dnf || !name) return; const d = tr[name] || (tr[name] = {name, sum:0, n:0}); d.sum += r.pos; d.n++; }));
     const b = Object.values(tr).sort((a, b) => a.sum / a.n - b.sum / b.n || b.n - a.n)[0];
     return b ? {l:pById(s.pid).name, pid:s.pid, v:`${b.name} · Ø P${f1(b.sum / b.n)}`} : null; }).filter(Boolean);
   if (bt.length) blocks.push({k:'h', t:'Beste Strecke pro Fahrer'}, {k:'kv', rows:bt});
   // Titelsammler: jeweils die Nummer 1
-  const tt = D.titles.filter(t => t.top.length).map(t => ({l:t.e + ' ' + t.name, v:`${pById(t.top[0].pid).name} · ${t.top[0].n}×`, vpid:t.top[0].pid}));
+  const tt = D.titles.filter(t => t.top.length).map(t => ({l:t.e + ' ' + t.name, v:`${namesOf(t.top[0].pids)} · ${t.top[0].n}×`, vpid:onePid(t.top[0].pids)}));
   if (tt.length) blocks.push({k:'h', t:'Titelsammler'}, {k:'kv', rows:tt});
   const span = evs.length ? `${fmtDate(sortedEvs(evs)[0].date)} – ${fmtDate(sortedEvs(evs).pop().date)}` : '';
   return {sub:'Saisonrückblick · ' + filterLabel(), meta:[groupName(), span].filter(Boolean).join(' · '), foot:'Saisonrückblick', blocks};
@@ -945,15 +986,15 @@ function eveningModel(ev){
   const st = eveningStandings(ev), w = eveningWinner(ev), ch = ev.champId && champs.find(c => c.id === ev.champId);
   const max = Math.max(1, ...st.map(s => s.pts)), blocks = [];
   if (w) blocks.push({k:'hero', label:'Fahrer des Abends', pid:w.pid, text:`${pById(w.pid).name} · ${w.pts} Punkte`});
-  if (ev.races.length) {
+  if (racesOf(ev).length) {
     blocks.push({k:'h', t:'Abendwertung'}, {k:'table', cols:[{t:'', w:.07}, {t:'Fahrer', w:.36}, {t:'', w:.26}, {t:'Punkte', w:.11, a:'r'}, {t:'Siege', w:.1, a:'r'}, {t:'Rennen', w:.1, a:'r'}],
       rows:st.map((s, i) => [{rank:i + 1}, {t:pById(s.pid).name, pid:s.pid, b:i === 0}, {bar:s.pts / max, color:pById(s.pid).color}, {t:s.pts, b:true}, s.wins, s.races])});
     blocks.push({k:'h', t:'Rennen'});
-    ev.races.forEach((race, i) => { const rs = race.results.filter(ran).sort((a, b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos));
+    racesOf(ev).forEach((race, i) => { const rs = race.results.filter(ran).sort((a, b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos));
       blocks.push({k:'race', title:`Rennen ${i + 1}${race.track ? ' – ' + race.track : ''}`,
         pod:rs.filter(r => !r.dnf && r.pos <= 3).map(r => ({pos:r.pos, pid:r.pid, pts:resPoints(r)})),
         rest:rs.filter(r => r.dnf || r.pos > 3).map(r => `${r.dnf ? 'DNF' : 'P' + r.pos} ${pById(r.pid).name}`).join(' · '),
-        aw:AWARDS.filter(a => race.awards[a.id]).map(a => `${a.name}: ${pById(race.awards[a.id]).name}`).join(' · ')}); });
+        aw:AWARDS.filter(a => race.awards[a.id]).map(a => `${a.name}: ${pById(race.awards[a.id]).name}`).concat(rs.some(r => r.qdnf) ? ['Ausfall im Qualifying: ' + rs.filter(r => r.qdnf).map(r => pById(r.pid).name).join(', ')] : []).join(' · ')}); });
   }
   return {sub:fmtDate(ev.date, true) + (ev.title ? ' · ' + ev.title : ''), meta:[groupName(), ch ? 'Meisterschaft: ' + ch.name : ''].filter(Boolean).join(' · '), foot:fmtDate(ev.date), blocks};
 }
@@ -984,14 +1025,14 @@ function profileData(pid){
   const evs = filteredEvs();
   const s = aggregate(evs).find(x => x.pid === pid) || blankAgg(pid);
   const races = [];
-  sortedEvs(evs).forEach(ev => ev.races.forEach(race => { const r = race.results.find(x => x.pid === pid);
+  sortedEvs(evs).forEach(ev => racesOf(ev).forEach(race => { const r = race.results.find(x => x.pid === pid);
     if (r && ran(r)) races.push({pos:r.pos, dnf:r.dnf, start:r.start, pen:Number(r.pen) || 0, track:(race.track || '').trim() || 'Ohne Strecke'}); }));
   const tr = {};
   races.forEach(r => { const d = tr[r.track] || (tr[r.track] = {name:r.track, n:0, fin:0, sum:0, sN:0, sSum:0, dnf:0, pen:0});
     d.n++; d.pen += r.pen; if (r.dnf) d.dnf++; else { d.fin++; d.sum += r.pos; } if (r.start) { d.sN++; d.sSum += r.start; } });
   const tracks = Object.values(tr).sort((a, b) => (a.fin ? a.sum / a.fin : 99) - (b.fin ? b.sum / b.fin : 99) || a.name.localeCompare(b.name, 'de'));
   const duel = {};
-  evs.forEach(ev => ev.races.forEach(race => { const me = race.results.find(x => x.pid === pid); if (!me || !ran(me)) return;
+  evs.forEach(ev => racesOf(ev).forEach(race => { const me = race.results.find(x => x.pid === pid); if (!me || !ran(me)) return;
     race.results.forEach(o => { if (o.pid === pid || !ran(o)) return; const d = duel[o.pid] || (duel[o.pid] = [0, 0]);
       if (!me.dnf && (o.dnf || me.pos < o.pos)) d[0]++; else if (!o.dnf && (me.dnf || o.pos < me.pos)) d[1]++; }); }));
   const duels = Object.entries(duel).map(([o, d]) => ({pid:o, w:d[0], l:d[1]})).sort((a, b) => (b.w - b.l) - (a.w - a.l));
@@ -1002,22 +1043,22 @@ function profileTiles(s){ return [
   [s.pts, 'Punkte'], [avgS(s.pts, s.races), 'Ø Punkte/Rennen'], [s.best || '–', 'Bester Platz'],
   [s.poles, 'Poles'], [s.wins, 'Siege'], [s.pod, 'Podeste'],
   [avgS(s.startSum, s.startN), 'Ø Platz Quali'], [avgS(s.posSum, s.posN), 'Ø Platz Rennen'], [avgS(s.pen, s.races), 'Ø Strafsek.'],
-  [s.races, 'Rennen'], [s.dnf, 'Ausfälle'], [s.evWins, 'Fahrer d. Abends']]; }
-function renderProfile(pid){
-  const p = pById(pid), D = profileData(pid), s = D.s;
-  $('prof-title').textContent = p.name;
+  [s.races, 'Rennen'], [s.dnf, s.qdnf ? `Ausfälle (+${s.qdnf} Quali)` : 'Ausfälle'], [s.evWins, 'Fahrer d. Abends']]; }
+/* Ansicht «Fahrer» im Tab Statistik */
+function profileHtml(pids){
+  const pid = state.profId, D = profileData(pid), s = D.s;
   const empty = t => `<p class="muted small" style="margin:0">${t}</p>`;
   const trackRows = D.tracks.length ? `<div class="tablewrap"><table class="st trk"><thead><tr><th class="n">Strecke</th><th>R.</th><th>Ø Q</th><th>Ø Ziel</th><th>DNF</th><th>Ø Str.</th></tr></thead><tbody>${
       D.tracks.map(t => { const v = trackVals(t); return `<tr><td class="n">${esc(t.name)}</td><td>${t.n}</td><td>${v.q}</td><td class="pts">${v.fin}</td><td>${v.dnf}</td><td>${v.pen}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="muted small" style="margin:10px 0 0">Sortiert nach Ø Zielplatz · R. = Rennen · Ø Q = Ø Startplatz (Qualifying) · DNF = Anteil Ausfälle · Ø Str. = Strafsekunden pro Rennen</p>` : empty('Noch keine Daten.');
   const duelRows = D.duels.map(d => `<div class="fact"><span>${pName(d.pid)}</span><span class="v" style="color:${d.w > d.l ? 'var(--ok)' : d.w < d.l ? '#ff8a80' : 'inherit'}">${d.w} : ${d.l}</span></div>`).join('') || empty('Noch keine Duelle.');
-  const titles = AWARDS.map(a => `<div class="fact"><span>${a.emoji} ${esc(a.name)}</span><span class="v">${s.aw[a.id] || 0}</span></div>`).join('');  $('prof-body').innerHTML = `<div class="row" style="margin-bottom:4px"><span class="dot" style="background:${esc(p.color)};width:16px;height:16px"></span><b style="font-size:20px">${esc(p.name)}</b></div>
-    <p class="muted small" style="margin:0 0 12px">Auswertung: ${esc(filterLabel())} (Filter in Wertung/Statistik)</p>
+  const titles = AWARDS.map(a => `<div class="fact"><span>${a.emoji} ${esc(a.name)}</span><span class="v">${titleCount(s, a.id)}</span></div>`).join('');
+  return `<div class="chips pchips">${pids.map(x => `<button class="chip ${x === pid ? 'on' : ''}" data-act="profile" data-id="${x}">${pName(x)}</button>`).join('')}</div>
     <div class="tiles">${profileTiles(s).map(t => `<div class="tile"><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join('')}</div>
     ${fold('pr-form', 'Formkurve', formSvg(D.races.slice(-10)))}
     ${fold('pr-tracks', 'Strecken', trackRows)}
     ${fold('pr-duel', 'Duelle', duelRows)}
-    ${fold('pr-titles', 'Titel', titles)}    ${shareRow('profile')}`;
+    ${fold('pr-titles', 'Titel', titles)}`;
 }
 function profileModel(pid){
   const p = pById(pid), D = profileData(pid), s = D.s, blocks = [{k:'tiles', items:profileTiles(s)}];
@@ -1029,16 +1070,16 @@ function profileModel(pid){
     cols:[{t:'Strecke', w:.34}, {t:'Rennen', w:.12, a:'r'}, {t:'Ø Quali', w:.135, a:'r'}, {t:'Ø Ziel', w:.135, a:'r'}, {t:'Ausfälle', w:.135, a:'r'}, {t:'Ø Strafe', w:.135, a:'r'}],
     rows:D.tracks.map(t => { const v = trackVals(t); return [t.name, t.n, v.q, {t:v.fin, b:true}, v.dnf, v.pen + ' s']; })});
   if (D.duels.length) blocks.push({k:'h', t:'Duelle (vor dem anderen im Ziel)'}, {k:'kv', rows:D.duels.map(d => ({l:pById(d.pid).name, pid:d.pid, v:`${d.w} : ${d.l}`}))});
-  blocks.push({k:'h', t:'Titel'}, {k:'kv', rows:AWARDS.map(a => ({l:a.emoji + ' ' + a.name, v:String(s.aw[a.id] || 0)}))});  return {sub:'Fahrerprofil · ' + p.name, meta:[groupName(), filterLabel()].filter(Boolean).join(' · '), foot:'Fahrerprofil ' + p.name, blocks};
+  blocks.push({k:'h', t:'Titel'}, {k:'kv', rows:AWARDS.map(a => ({l:a.emoji + ' ' + a.name, v:String(titleCount(s, a.id))}))});  return {sub:'Fahrerprofil · ' + p.name, meta:[groupName(), filterLabel()].filter(Boolean).join(' · '), foot:'Fahrerprofil ' + p.name, blocks};
 }
-function openProfile(pid){ state.profId = pid; renderProfile(pid); openSheet('sheet-profile'); }
+function openProfile(pid){ state.profId = pid; state.view = 'fahrer'; renderStats(); setTab('stats'); }
 
 /* ---------- Render: Fahrer & Mehr ---------- */
 function renderMehr(){
-  const el = $('tab-mehr'); const agg = aggregate(GE()); const am = {}; agg.forEach(s => am[s.pid] = s);
-  const pl = p => { const s = am[p.id]; return `<div class="li"><span class="dot" style="background:${esc(p.color)};width:14px;height:14px"></span>
-    <button class="grow plink" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}</b> <span class="muted">›</span><div class="muted small">${s ? `${s.races} Rennen · ${s.pts} Pkt. · ${s.wins} Siege` : 'noch keine Rennen'}</div></button>
-    <button class="act" data-act="edit-player" data-id="${p.id}">Bearbeiten</button></div>`; };
+  const el = $('tab-mehr');
+  const pl = p => `<div class="li"><span class="dot" style="background:${esc(p.color)};width:14px;height:14px"></span>
+    <b class="grow">${esc(p.name)}</b>
+    <button class="act" data-act="edit-player" data-id="${p.id}">Bearbeiten</button></div>`;
   const gp = GP(), act = gp.filter(p => !p.archived), arch = gp.filter(p => p.archived);
   const bdate = lastBackup ? fmtDate(lastBackup.slice(0,10)) : 'noch nie';
   el.innerHTML = `${groups.length ? `<h2>Gruppe</h2><div class="card"><div class="row"><div class="grow"><b>${esc(groupName())}</b><div class="muted small">${groups.length} ${groups.length === 1 ? 'Gruppe' : 'Gruppen'} · Fahrer, Abende und Meisterschaften gelten nur für die aktive Gruppe</div></div><button class="act" data-act="groups">Wechseln</button></div></div>` : ''}
@@ -1048,7 +1089,7 @@ function renderMehr(){
     <h2>Meisterschaften</h2><div class="card">${GC().map(c => { const n = evenings.filter(e => e.champId === c.id).length;
         return `<div class="li"><input class="inp grow" type="text" value="${esc(c.name)}" data-chid="${c.id}" autocomplete="off"><span class="muted small" style="white-space:nowrap">${n} ${n === 1 ? 'Abend' : 'Abende'}</span><button class="act" data-act="del-champ" data-id="${c.id}" aria-label="${esc(c.name)} entfernen">✕</button></div>`; }).join('') || '<p class="muted small" style="margin:0">Noch keine Meisterschaft.</p>'}
       <div class="row" style="margin-top:10px"><input class="inp grow" type="text" id="new-champ" placeholder="z. B. Winter-Cup 26/27" autocomplete="off"><button class="act addbtn" data-act="add-champ">＋</button></div>
-      <p class="muted small" style="margin:10px 0 0">Eine Meisterschaft fasst mehrere Abende zusammen. Zuordnen beim Abend («Bearbeiten»). In Wertung und Statistik als eigener Filter.</p></div>
+      <p class="muted small" style="margin:10px 0 0">Eine Meisterschaft fasst mehrere Abende zusammen. Zuordnen beim Abend («Bearbeiten»). In der Statistik als eigener Filter.</p></div>
     <h2>Punktesystem</h2><div class="card">
       <label class="f" for="set-points" style="margin-top:0">Punkte für Platz 1, 2, 3 … (mit Komma getrennt)</label>
       <input class="inp" type="text" id="set-points" inputmode="numeric" value="${esc(settings.points.join(', '))}">
@@ -1066,8 +1107,7 @@ function renderMehr(){
     <h2>Info</h2><div class="card small muted">Rennabend · Version <span id="version">–</span><br>Statistik für Formel-1-Abende auf der PS5. Offline, ohne Konto.</div>`;
   showVersion();
 }
-function renderAll(){ renderAbende(); renderWertung(); renderStats(); renderMehr(); if (state.evId && !$('sheet-ev').hidden) renderEvening();
-  if (state.profId && !$('sheet-profile').hidden) renderProfile(state.profId);
+function renderAll(){ renderAbende(); renderStats(); renderMehr(); if (state.evId && !$('sheet-ev').hidden) renderEvening();
   if (!$('sheet-groups').hidden) renderGroups();
   const gb = $('grp-btn'); gb.hidden = !groups.length; gb.textContent = groupName() + ' ▾'; measureBars(); }
 
@@ -1082,7 +1122,7 @@ function renderGroups(){
 }
 async function switchGroup(id){
   settings.groupId = id; state.season = 'all'; state.evId = null;
-  ['sheet-ev', 'sheet-profile'].forEach(s => { if (!$(s).hidden) closeSheet(s); });
+  state.profId = null; if (!$('sheet-ev').hidden) closeSheet('sheet-ev');
   await save('settings'); renderAll(); setTab(state.tab);
 }
 async function addGroup(name, inp){
@@ -1093,10 +1133,10 @@ async function addGroup(name, inp){
 }
 
 /* ---------- Tabs ---------- */
-const TITLES = {abende:'Rennabende', wertung:'Wertung', stats:'Statistik', mehr:'Fahrer & Mehr'};
+const TITLES = {abende:'Rennabende', stats:'Statistik', mehr:'Fahrer & Mehr'};
 function setTab(t){
   state.tab = t;
-  ['abende','wertung','stats','mehr'].forEach(k => $('tab-' + k).hidden = k !== t);
+  ['abende','stats','mehr'].forEach(k => $('tab-' + k).hidden = k !== t);
   document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $('title').textContent = TITLES[t];
   $('fab').hidden = t !== 'abende' || !GP().some(p => !p.archived);
@@ -1109,26 +1149,28 @@ function renderEvening(){
   const ev = curEv(); if (!ev) return;
   $('ev-title').textContent = fmtDate(ev.date);
   const st = eveningStandings(ev);
-  const stand = ev.races.length ? `<div class="card"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Rennen</th></tr></thead><tbody>${
+  const done = racesOf(ev), openR = ev.races.find(r => r.open);
+  const stand = done.length ? `<div class="card"><table class="st"><thead><tr><th class="n"></th><th class="n">Fahrer</th><th>Pkt</th><th>Siege</th><th>Rennen</th></tr></thead><tbody>${
     st.map((s, i) => `<tr><td class="n">${posBadge(i + 1)}</td><td class="n">${pName(s.pid)}</td><td class="pts">${s.pts}</td><td>${s.wins}</td><td>${s.races}</td></tr>`).join('')}</tbody></table></div>` : '';
   const races = ev.races.map((race, i) => {
     const rs = race.results.filter(ran).sort((a,b) => (a.dnf ? 999 : a.pos) - (b.dnf ? 999 : b.pos));
     const aw = AWARDS.filter(a => race.awards[a.id]).map(a => `${a.emoji} ${esc(a.name)}: <b>${esc(pById(race.awards[a.id]).name)}</b>`).join('<br>');
-    return `<button class="card racecard" data-act="open-race" data-id="${race.id}"><div class="row"><span class="racetitle grow">Rennen ${i + 1}${race.track ? ' · ' + esc(race.track) : ''}</span><span class="muted small">Bearbeiten ›</span></div>
+    return `<button class="card racecard ${race.open ? 'openrace' : ''}" data-act="open-race" data-id="${race.id}"><div class="row"><span class="racetitle grow">Rennen ${i + 1}${race.track ? ' · ' + esc(race.track) : ''}</span>${race.open ? '<span class="tagopen small">offen · fortsetzen ›</span>' : '<span class="muted small">Bearbeiten ›</span>'}</div>
       <div class="res">${rs.map(r => { const g = gained(r);
-        return `<span>${posBadge(r.pos, r.dnf)} ${esc(pById(r.pid).name)} <span class="muted small">${resPoints(r)}${r.start === 1 ? ' · Pole' : ''}${g ? ` · ${g > 0 ? '▲' + g : '▼' + (-g)}` : ''}</span></span>`; }).join('') || '<span class="muted small">keine Resultate</span>'}</div>
+        return `<span>${posBadge(r.pos, r.dnf)} ${esc(pById(r.pid).name)} <span class="muted small">${resPoints(r)}${r.start === 1 ? ' · Pole' : ''}${r.qdnf ? ' · Quali-DNF' : ''}${g ? ` · ${g > 0 ? '▲' + g : '▼' + (-g)}` : ''}</span></span>`; }).join('') || `<span class="muted small">${race.results.filter(r => r.start).sort((a, b) => a.start - b.start).map(r => `Start P${r.start} ${esc(pById(r.pid).name)}`).join(' · ') || 'Ziel noch nicht erfasst'}</span>`}</div>
       ${aw ? `<div class="aw">${aw}</div>` : ''}</button>`; }).join('');
   const raced = ev.races.map(r => r.track);
-  const plan = ev.tracks.map((t, i) => { const k = raced.indexOf(t); if (k >= 0) raced[k] = null;
-    return `<div class="fact"><span><span class="tnum">${i + 1}.</span> ${esc(t)}</span><span class="v ${k >= 0 ? 'done' : 'muted'}">${k >= 0 ? '✓ gefahren' : 'offen'}</span></div>`; }).join('');
+  const plan = ev.tracks.map((t, i) => { const k = raced.indexOf(t); const op = k >= 0 && ev.races[k].open; if (k >= 0) raced[k] = null;
+    return `<div class="fact"><span><span class="tnum">${i + 1}.</span> ${esc(t)}</span><span class="v ${op ? 'tagopen' : k >= 0 ? 'done' : 'muted'}">${op ? 'läuft' : k >= 0 ? '✓ gefahren' : 'offen'}</span></div>`; }).join('');
   const dotd = eveningWinner(ev);
   const evCh = ev.champId && champs.find(c => c.id === ev.champId);
   $('ev-body').innerHTML = `${ev.title ? `<p style="margin:0 0 12px;font-weight:700">${esc(ev.title)}</p>` : ''}${evCh ? `<p class="small" style="margin:-4px 0 12px;color:var(--gold)">🏆 ${esc(evCh.name)}</p>` : ''}
-    <button class="btn" data-act="new-race">＋ Rennen erfassen</button>
+    ${openR ? `<button class="btn" data-act="open-race" data-id="${openR.id}">Rennen ${ev.races.indexOf(openR) + 1} fortsetzen</button>` : ''}
+    <button class="btn ${openR ? 'sec' : ''}" data-act="new-race">＋ ${openR ? 'Weiteres Rennen' : 'Rennen'} erfassen</button>
     <h2>Strecken des Abends</h2><div class="card">${plan || '<p class="muted small" style="margin:0">Noch keine Strecken festgelegt.</p>'}
       <div style="margin-top:10px"><button class="btn sec" data-act="edit-ev">Strecken bearbeiten</button></div></div>
     ${dotd ? `<div class="dotd">⭐ Fahrer des Abends<b>${pName(dotd.pid)} · ${dotd.pts} Pkt.</b></div>` : ''}
-    ${ev.races.length ? `<h2>Abendwertung</h2>${stand}<h2>Rennen</h2>${races}` : '<div class="empty">Noch kein Rennen an diesem Abend.</div>'}    ${ev.races.length ? shareRow('evening') : ''}`;
+    ${ev.races.length ? `${stand ? `<h2>Abendwertung</h2>${stand}` : ''}<h2>Rennen</h2>${races}` : '<div class="empty">Noch kein Rennen an diesem Abend.</div>'}    ${done.length ? shareRow('evening') : ''}`;
 }
 function openEvening(id){ state.evId = id; renderEvening(); openSheet('sheet-ev'); }
 
@@ -1139,7 +1181,7 @@ function openEveningForm(id){
   $('evform-title').textContent = ev ? 'Abend bearbeiten' : 'Neuer Abend';
   $('evf-date').value = ev ? ev.date : todayISO();
   $('evf-name').value = ev ? ev.title : '';
-  state.evfPids = ev ? evPids(ev) : GP().filter(p => !p.archived).map(p => p.id);
+  state.evfPids = ev ? ev.pids.slice() : GP().filter(p => !p.archived).map(p => p.id);
   state.evfTracks = ev ? ev.tracks.slice() : [];
   $('evf-del').hidden = !ev;
   // Neuer Abend: Meisterschaft des letzten Abends vorschlagen
@@ -1164,8 +1206,8 @@ function fillChampSelect(sel){
 function renderEvfPlayers(){
   const ev = state.evfId ? evenings.find(e => e.id === state.evfId) : null;
   const locked = new Set(); if (ev) ev.races.forEach(r => r.results.forEach(x => { if (ran(x)) locked.add(x.pid); }));
-  const list = players.filter(p => (inG(p) && !p.archived) || state.evfPids.includes(p.id));
-  $('evf-players').innerHTML = list.map(p => `<button class="pick ${state.evfPids.includes(p.id) ? 'on' : ''}" data-act="evf-toggle" data-id="${p.id}"><span class="box"></span>${pName(p.id)}${locked.has(p.id) ? '<span class="muted small" style="margin-left:auto">hat Resultate</span>' : ''}</button>`).join('')
+  const list = players.filter(p => (inG(p) && !p.archived) || state.evfPids.includes(p.id) || locked.has(p.id));
+  $('evf-players').innerHTML = list.map(p => `<button class="pick ${state.evfPids.includes(p.id) ? 'on' : ''}" data-act="evf-toggle" data-id="${p.id}"><span class="box"></span>${pName(p.id)}${locked.has(p.id) ? `<span class="muted small" style="margin-left:auto">${state.evfPids.includes(p.id) ? 'hat Resultate' : 'nicht mehr dabei · Resultate bleiben'}</span>` : ''}</button>`).join('')
     || '<p class="muted small">Keine Fahrer vorhanden.</p>';
 }
 async function saveEveningForm(){
@@ -1191,14 +1233,17 @@ async function deleteEvening(){
   await save('evenings'); closeSheet('sheet-evform'); closeSheet('sheet-ev'); state.evId = null; renderAll(); toast('Abend gelöscht');
 }
 
-/* ---------- Rennen ---------- */
+/* ---------- Rennen (seit v9 in drei Schritten: Qualifying → Titel → Ziel & Strafe) ----------
+   state.rf = Formular: pids (wer fährt mit), res {pid:{start,qdnf,pos,dnf,pen}}, aw {titel:pid}, step.
+   «Weiter» speichert ein neues Rennen als offen (race.open), offene Rennen zählen nirgends mit. */
+const RSTEPS = ['Qualifying', 'Titel', 'Ziel & Strafe'];
+const blankRes = () => ({start:null, qdnf:false, pos:null, dnf:false, pen:''});
+const curRace = () => { const ev = curEv(); return ev && state.raceId ? ev.races.find(r => r.id === state.raceId) : null; };
+const isDraft = () => { const r = curRace(); return !r || !!r.open; };
 function openRace(id){
   const ev = curEv(); if (!ev) return;
   const race = id ? ev.races.find(r => r.id === id) : null;
-  state.raceId = id || null;
-  const idx = race ? ev.races.indexOf(race) + 1 : ev.races.length + 1;
-  $('race-title').textContent = 'Rennen ' + idx;
-  $('race-del').hidden = !race;
+  state.raceId = race ? race.id : null;
   // Strecke: zuerst die des Abends, dann alle übrigen
   let def = race ? race.track : '';
   if (!race) { const raced = ev.races.map(r => r.track);
@@ -1208,79 +1253,124 @@ function openRace(id){
   const opt = t => `<option value="${esc(t)}" ${t === def ? 'selected' : ''}>${esc(t)}</option>`;
   $('race-track').innerHTML = `<option value="" ${def ? '' : 'selected'}>– ohne Strecke –</option>` +
     (evT.length ? `<optgroup label="Strecken des Abends">${evT.map(opt).join('')}</optgroup><optgroup label="Weitere Strecken">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join(''));
-  const pids = evPids(ev);
-  state.raceDnf = {}; state.racePids = pids;
-  const posOpts = sel => { let o = '<option value="">–</option>'; for (let i = 1; i <= MAX_POS; i++) o += `<option value="${i}" ${sel === i ? 'selected' : ''}>P${i}</option>`; return o; };
-  $('race-rows').innerHTML = pids.map(pid => { const r = race ? race.results.find(x => x.pid === pid) : null;
-    state.raceDnf[pid] = !!(r && r.dnf);
-    return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}</b><button class="dnfbtn ${r && r.dnf ? 'on' : ''}" data-act="dnf" data-pid="${pid}" id="rp-dnf-${pid}">Ausfall (DNF)</button></div>
-      <div class="rgrid3"><div><small>Start</small><select class="inp" id="rp-start-${pid}">${posOpts(r && r.start)}</select></div>
-      <div><small>Ziel</small><select class="inp" id="rp-pos-${pid}" ${r && r.dnf ? 'disabled' : ''}>${posOpts(r && r.pos)}</select></div>
-      <div><small>Strafe (s)</small><input class="inp" type="text" inputmode="decimal" id="rp-pen-${pid}" placeholder="0" value="${r && r.pen ? String(r.pen).replace('.', ',') : ''}" autocomplete="off"></div></div></div>`; }).join('');
-  const aw = race ? race.awards : {};
-  $('race-awards').innerHTML = AWARDS.map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" id="aw-${a.id}">
-      <option value="">–</option>${pids.map(pid => `<option value="${pid}" ${aw[a.id] === pid ? 'selected' : ''}>${esc(pById(pid).name)}</option>`).join('')}</select></div>`).join('');
-  updatePosOptions();
+  const pids = race ? race.results.map(r => r.pid) : ev.pids.slice();
+  const res = {}; pids.forEach(pid => { const r = race && race.results.find(x => x.pid === pid);
+    res[pid] = r ? {start:r.start || null, qdnf:!!r.qdnf, pos:r.pos || null, dnf:!!r.dnf, pen:r.pen ? String(r.pen).replace('.', ',') : ''} : blankRes(); });
+  const aw = race ? Object.assign({}, race.awards) : {};
+  // Offenes Rennen dort fortsetzen, wo es weitergeht
+  state.rf = {pids, init:pids.slice(), res, aw, step: race && race.open ? (Object.keys(aw).length ? 3 : 2) : 1};
   $('fold-quick').open = settings.foldQuick !== false;
+  renderRace();
   openSheet('sheet-race');
 }
-/* Bereits vergebene Start- und Zielplätze in den anderen Auswahllisten sperren (DNF gibt den Zielplatz frei) */
-function updatePosOptions(){
-  ['pos', 'start'].forEach(kind => {
-    const pre = 'rp-' + kind + '-';
-    const sels = [...document.querySelectorAll(`#race-rows select[id^="${pre}"]`)];
-    const taken = {};
-    sels.forEach(s => { const pid = s.id.slice(pre.length); if (s.value && !(kind === 'pos' && state.raceDnf[pid])) taken[s.value] = pid; });
-    sels.forEach(s => { const pid = s.id.slice(pre.length);
-      [...s.options].forEach(o => { if (!o.value) return; const by = taken[o.value]; const block = !!by && by !== pid;
-        o.disabled = block; o.textContent = 'P' + o.value + (block ? ' – ' + pById(by).name : ''); }); });
-  });
-  renderQuick();
+/* Änderungen bei «Wer fährt mit?» gelten auch für die nächsten Rennen, wenn es das neueste Rennen ist */
+const isNewestRace = () => { const ev = curEv(), r = curRace(); return !r || ev.races[ev.races.length - 1] === r; };
+function renderRace(){
+  const ev = curEv(), race = curRace(), f = state.rf; if (!ev || !f) return;
+  $('race-title').textContent = 'Rennen ' + (race ? ev.races.indexOf(race) + 1 : ev.races.length + 1);
+  $('race-del').hidden = !race;
+  $('race-close').textContent = race && race.open ? 'Schliessen' : 'Abbrechen';
+  $('race-steps').innerHTML = RSTEPS.map((t, i) => `<button class="${f.step === i + 1 ? 'on' : ''}" data-act="race-step" data-n="${i + 1}"><b>${i + 1}</b>${esc(t)}</button>`).join('');
+  [1, 2, 3].forEach(n => $('race-s' + n).hidden = n !== f.step); $('race-s1b').hidden = f.step !== 1;
+  $('race-quickbox').hidden = f.step === 2;
+  $('race-quicktitle').textContent = f.step === 1 ? 'Schnelleingabe Startplätze' : 'Schnelleingabe Zieleinlauf';
+  const list = players.filter(p => (inG(p) && !p.archived) || f.pids.includes(p.id) || ev.pids.includes(p.id));
+  $('race-who').innerHTML = list.map(p => `<button class="qchip ${f.pids.includes(p.id) ? 'on' : ''}" data-act="race-who" data-pid="${p.id}">${pName(p.id)}</button>`).join('');
+  $('race-whohint').textContent = isNewestRace() ? 'Kommt jemand später dazu oder geht früher: hier antippen. Gilt ab diesem Rennen, frühere Rennen bleiben unverändert.' : 'Gilt nur für dieses Rennen.';
+  $('race-awards').innerHTML = AWARDS.map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" data-raw="${a.id}" aria-label="${esc(a.name)}">
+      <option value="">–</option>${f.pids.map(pid => `<option value="${pid}" ${f.aw[a.id] === pid ? 'selected' : ''}>${esc(pById(pid).name)}</option>`).join('')}</select></div>`).join('');
+  renderRaceRows();
+  $('race-nav').innerHTML = (f.step > 1 ? `<button class="btn sec" data-act="race-step" data-n="${f.step - 1}">‹ Zurück</button>` : '') +
+    (f.step < 3 ? `<button class="btn" data-act="race-step" data-n="${f.step + 1}">Weiter: ${esc(RSTEPS[f.step])}</button>` : '<button class="btn" data-act="save-race">Rennen speichern</button>');
 }
-/* Schnelleingabe: Fahrer in Zielreihenfolge antippen → nächster freier Zielplatz */
-function renderQuick(){
-  const pids = state.racePids || [];
-  $('race-quick').innerHTML = pids.map(pid => { const s = $('rp-pos-' + pid); const dnf = state.raceDnf[pid];
-    const v = dnf ? 'DNF' : (s && s.value ? 'P' + s.value : '');
-    return `<button class="qchip ${v ? 'on' : ''}" data-act="quick" data-pid="${pid}"><span class="dot" style="background:${esc(pById(pid).color)}"></span>${esc(pById(pid).name)}${v ? `<b>${v}</b>` : ''}</button>`; }).join('');
+/* Auswahlliste für Start- oder Zielplatz; vergebene Plätze sind gesperrt */
+function placeSelect(kind, pid){
+  const f = state.rf, sel = f.res[pid][kind], by = {};
+  f.pids.forEach(p => { if (p !== pid && f.res[p][kind]) by[f.res[p][kind]] = p; });
+  let o = '<option value="">–</option>';
+  for (let i = 1; i <= MAX_POS; i++) o += `<option value="${i}" ${sel === i ? 'selected' : ''} ${by[i] ? 'disabled' : ''}>P${i}${by[i] ? ' – ' + esc(pById(by[i]).name) : ''}</option>`;
+  return `<select class="inp" data-rk="${kind}" data-pid="${pid}" ${kind === 'pos' && f.res[pid].dnf ? 'disabled' : ''}>${o}</select>`;
 }
+function renderRaceRows(){
+  const f = state.rf, q = f.step === 1;
+  $('race-qrows').innerHTML = f.pids.map(pid => { const r = f.res[pid];
+    return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}</b><button class="dnfbtn ${r.qdnf ? 'on' : ''}" data-act="qdnf" data-pid="${pid}">Ausfall (DNF)</button></div>
+      <div style="margin-top:10px">${placeSelect('start', pid)}</div></div>`; }).join('');
+  $('race-rows').innerHTML = f.pids.map(pid => { const r = f.res[pid];
+    return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}${r.start || r.qdnf ? ` <span class="muted small" style="font-weight:400">Start ${r.start ? 'P' + r.start : '–'}${r.qdnf ? ' · Quali-DNF' : ''}</span>` : ''}</b><button class="dnfbtn ${r.dnf ? 'on' : ''}" data-act="dnf" data-pid="${pid}">Ausfall (DNF)</button></div>
+      <div class="rgrid"><div><small>Ziel</small>${placeSelect('pos', pid)}</div>
+      <div><small>Strafe (s)</small><input class="inp" type="text" inputmode="decimal" data-rpen="${pid}" placeholder="0" value="${esc(r.pen)}" autocomplete="off"></div></div></div>`; }).join('');
+  $('race-quick').innerHTML = f.pids.map(pid => { const r = f.res[pid];
+    const v = q ? [r.start ? 'P' + r.start : '', r.qdnf ? 'DNF' : ''].filter(Boolean).join(' ') : r.dnf ? 'DNF' : r.pos ? 'P' + r.pos : '';
+    return `<button class="qchip ${v ? 'on' : ''}" data-act="quick" data-pid="${pid}">${pName(pid)}${v ? `<b>${v}</b>` : ''}</button>`; }).join('');
+}
+/* Schnelleingabe: Fahrer der Reihe nach antippen → nächster freier Start- bzw. Zielplatz */
 function quickTap(pid){
-  const s = $('rp-pos-' + pid); if (!s) return;
-  if (state.raceDnf[pid]) { state.raceDnf[pid] = false; $('rp-dnf-' + pid).classList.remove('on'); s.disabled = false; s.value = ''; }
-  else if (s.value) s.value = '';
-  else { const used = new Set(state.racePids.filter(p => p !== pid && !state.raceDnf[p]).map(p => $('rp-pos-' + p).value).filter(Boolean).map(Number));
-    let n = 1; while (used.has(n)) n++; if (n <= MAX_POS) s.value = String(n); }
-  updatePosOptions();
+  const f = state.rf, r = f.res[pid], kind = f.step === 1 ? 'start' : 'pos'; if (!r) return;
+  if (kind === 'pos' && r.dnf) r.dnf = false;
+  else if (r[kind]) r[kind] = null;
+  else { const used = new Set(f.pids.map(p => f.res[p][kind]).filter(Boolean)); let n = 1; while (used.has(n)) n++; if (n <= MAX_POS) r[kind] = n; }
+  renderRaceRows();
 }
-function quickReset(){ (state.racePids || []).forEach(pid => { $('rp-pos-' + pid).value = ''; if (state.raceDnf[pid]) { state.raceDnf[pid] = false; $('rp-dnf-' + pid).classList.remove('on'); $('rp-pos-' + pid).disabled = false; } }); updatePosOptions(); }
+function quickReset(){ const f = state.rf; f.pids.forEach(p => { const r = f.res[p]; if (f.step === 1) { r.start = null; r.qdnf = false; } else { r.pos = null; r.dnf = false; } }); renderRaceRows(); }
+function toggleWho(pid){
+  const f = state.rf, i = f.pids.indexOf(pid);
+  if (i >= 0) {
+    if (f.pids.length === 1) { alert('Mindestens ein Fahrer muss mitfahren.'); return; }
+    const r = f.res[pid]; if ((r.pos || r.dnf) && !confirm(`${pById(pid).name} aus diesem Rennen entfernen? Das Resultat in diesem Rennen geht verloren.`)) return;
+    f.pids.splice(i, 1); delete f.res[pid]; Object.keys(f.aw).forEach(k => { if (f.aw[k] === pid) delete f.aw[k]; });
+  } else { f.pids.push(pid); f.res[pid] = blankRes(); }
+  const order = players.map(p => p.id); f.pids.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  renderRace();
+}
+/* Formular → Resultate; meldet ungültige Eingaben und gibt dann null zurück */
+function raceResults(){
+  const f = state.rf; let err = ''; const used = {start:{}, pos:{}};
+  const results = f.pids.map(pid => { const r = f.res[pid], name = pById(pid).name;
+    const p = String(r.pen).trim(), pen = p ? Number(p.replace(',', '.')) : 0;
+    if (isNaN(pen) || pen < 0) err = err || `Strafe von ${name} ist keine Zahl.`;
+    ['start', 'pos'].forEach(k => { const v = r[k]; if (!v) return; if (used[k][v]) err = err || `${k === 'start' ? 'Startplatz' : 'Platz'} ${v} ist doppelt vergeben (${used[k][v]} und ${name}).`; used[k][v] = name; });
+    const o = {pid, pos:r.dnf ? null : r.pos, dnf:r.dnf, pen, start:r.start}; if (r.qdnf) o.qdnf = true; return o; });
+  if (err) { alert(err); return null; }
+  return results;
+}
+async function persistRace(results, open){
+  const ev = curEv(), f = state.rf, newest = isNewestRace();
+  let race = curRace();
+  if (!race) { race = {id:uid()}; ev.races.push(race); state.raceId = race.id; }
+  race.track = $('race-track').value.trim(); race.results = results; race.awards = Object.assign({}, f.aw);
+  if (open) race.open = true; else delete race.open;
+  if (newest) { const add = f.pids.filter(p => !f.init.includes(p) && !ev.pids.includes(p)), gone = f.init.filter(p => !f.pids.includes(p));
+    if (add.length || gone.length) { const order = players.map(p => p.id);
+      ev.pids = ev.pids.filter(p => !gone.includes(p)).concat(add).sort((a, b) => order.indexOf(a) - order.indexOf(b)); } }
+  f.init = f.pids.slice();
+  await save('evenings'); renderAll();
+}
+async function raceStep(n){
+  const f = state.rf; if (n === f.step) return;
+  if (isDraft()) { const results = raceResults(); if (!results) return; f.step = n; await persistRace(results, true); }
+  f.step = n; renderRace(); $('sheet-race').scrollTop = 0;
+}
+async function closeRace(){
+  const r = curRace();
+  if (r && r.open) { const results = raceResults(); if (!results) return; await persistRace(results, true); }
+  closeSheet('sheet-race');
+}
 async function saveRace(){
-  const ev = curEv(); if (!ev) return;
-  const track = $('race-track').value.trim();
-  const results = []; const used = {}, usedStart = {}; let err = '';
-  document.querySelectorAll('#race-rows [id^="rp-pos-"]').forEach(sel => {
-    const pid = sel.id.slice(7); const name = pById(pid).name;
-    const dnf = !!state.raceDnf[pid];
-    const pos = dnf ? null : (parseInt(sel.value, 10) || null);
-    const start = parseInt($('rp-start-' + pid).value, 10) || null;
-    if (start) { if (usedStart[start]) err = err || `Startplatz ${start} ist doppelt vergeben (${usedStart[start]} und ${name}).`; usedStart[start] = name; }
-    const penStr = $('rp-pen-' + pid).value.trim(); let pen = 0;
-    if (penStr) { pen = parseFloat(penStr.replace(',', '.')); if (isNaN(pen) || pen < 0) { err = err || `Strafe von ${name} ist keine Zahl.`; pen = 0; } }
-    if (pos) { if (used[pos]) err = err || `Platz ${pos} ist doppelt vergeben (${used[pos]} und ${name}).`; used[pos] = name; }
-    if (pos || dnf) results.push({pid, pos, dnf, pen, start});
-    else if (pen || start) err = err || `${name} hat einen Startplatz oder eine Strafe, aber keinen Zielplatz. Zielplatz wählen oder «Ausfall» antippen.`;
-  });
-  const awards = {}; AWARDS.forEach(a => { const v = $('aw-' + a.id).value; if (v) awards[a.id] = v; });
-  if (err) { alert(err); return; }
-  if (!results.length) { alert('Bitte mindestens für einen Fahrer einen Platz oder «Ausfall» erfassen.'); return; }
-  if (state.raceId) { const r = ev.races.find(x => x.id === state.raceId); r.track = track; r.results = results; r.awards = awards; }
-  else ev.races.push({id:uid(), track, results, awards});
-  await save('evenings'); closeSheet('sheet-race'); renderAll(); renderEvening(); toast('Rennen gespeichert');
+  const results = raceResults(); if (!results) return;
+  if (!results.some(ran)) {
+    if (!isDraft()) { alert('Bitte mindestens für einen Fahrer einen Zielplatz oder «Ausfall» erfassen.'); return; }
+    await persistRace(results, true); closeSheet('sheet-race'); toast('Zwischengespeichert – Ziel später ergänzen'); return;
+  }
+  const miss = results.filter(r => !ran(r)).map(r => pById(r.pid).name);
+  if (miss.length) { alert(`Noch kein Zielplatz: ${miss.join(', ')}.\n\nZielplatz wählen, «Ausfall» antippen oder den Fahrer im Schritt «Qualifying» bei «Wer fährt mit?» abwählen.`); await raceStep(3); return; }
+  await persistRace(results, false); closeSheet('sheet-race'); toast('Rennen gespeichert');
 }
 async function deleteRace(){
   const ev = curEv(); if (!ev || !state.raceId) return;
   if (!confirm('Dieses Rennen löschen?')) return;
-  ev.races = ev.races.filter(r => r.id !== state.raceId);
-  await save('evenings'); closeSheet('sheet-race'); renderAll(); renderEvening(); toast('Rennen gelöscht');
+  ev.races = ev.races.filter(r => r.id !== state.raceId); state.raceId = null;
+  await save('evenings'); closeSheet('sheet-race'); renderAll(); toast('Rennen gelöscht');
 }
 
 /* ---------- Fahrer ---------- */
@@ -1375,7 +1465,9 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, id = b.dataset.id;
   switch (a) {
     case 'tab': setTab(b.dataset.tab); break;
-    case 'season': state.season = b.dataset.y; renderWertung(); renderStats(); break;
+    case 'season': state.season = b.dataset.y; renderStats(); break;
+    case 'view': state.view = b.dataset.v; renderStats(); window.scrollTo(0, 0); break;
+    case 'share-pick': openSharePick(); break;
     case 'close': closeSheet(b.dataset.sheet); break;
     case 'new-evening': openEveningForm(null); break;
     case 'open-ev': openEvening(id); break;
@@ -1391,12 +1483,16 @@ document.addEventListener('click', async e => {
     case 'del-ev': deleteEvening(); break;
     case 'new-race': openRace(null); break;
     case 'open-race': openRace(id); break;
-    case 'dnf': { const pid = b.dataset.pid; state.raceDnf[pid] = !state.raceDnf[pid]; b.classList.toggle('on', state.raceDnf[pid]); $('rp-pos-' + pid).disabled = state.raceDnf[pid]; updatePosOptions(); break; }
+    case 'dnf': { const r = state.rf.res[b.dataset.pid]; r.dnf = !r.dnf; if (r.dnf) r.pos = null; renderRaceRows(); break; }
+    case 'qdnf': { const r = state.rf.res[b.dataset.pid]; r.qdnf = !r.qdnf; renderRaceRows(); break; }
+    case 'race-who': toggleWho(b.dataset.pid); break;
+    case 'race-step': raceStep(+b.dataset.n); break;
+    case 'race-close': closeRace(); break;
     case 'save-race': saveRace(); break;
     case 'quick': quickTap(b.dataset.pid); break;
     case 'quick-reset': quickReset(); break;
     case 'del-race': deleteRace(); break;
-    case 'share': shareReport(b.dataset.what, b.dataset.fmt); break;
+    case 'share': shareReport(b.dataset.what, b.dataset.fmt); if (!$('sheet-pick').hidden) closeSheet('sheet-pick'); break;
     case 'profile': openProfile(id); break;
     case 'groups': renderGroups(); openSheet('sheet-groups'); break;
     case 'grp-pick': await switchGroup(id); closeSheet('sheet-groups'); toast(`Gruppe «${groupName()}»`); break;
@@ -1432,7 +1528,8 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
-  if (t.id && (t.id.startsWith('rp-pos-') || t.id.startsWith('rp-start-'))) { updatePosOptions(); return; }
+  if (t.dataset.rk) { state.rf.res[t.dataset.pid][t.dataset.rk] = parseInt(t.value, 10) || null; renderRaceRows(); return; }
+  if (t.dataset.raw) { if (t.value) state.rf.aw[t.dataset.raw] = t.value; else delete state.rf.aw[t.dataset.raw]; return; }
   if (t.id === 'evf-champ' && t.value === '__new') {
     const name = (prompt('Name der neuen Meisterschaft:') || '').trim();
     if (name) { let c = GC().find(x => x.name.toLowerCase() === name.toLowerCase());
@@ -1443,7 +1540,7 @@ document.addEventListener('change', async e => {
   if (t.dataset && t.dataset.chid !== undefined) {
     const c = champs.find(x => x.id === t.dataset.chid), v = t.value.trim(); if (!c) return;
     if (!v || GC().some(x => x.id !== c.id && x.name.toLowerCase() === v.toLowerCase())) { t.value = c.name; if (v) alert('Diese Meisterschaft gibt es schon.'); return; }
-    c.name = v; await save('champs'); renderWertung(); renderStats(); return;
+    c.name = v; await save('champs'); renderStats(); return;
   }
   if (t.dataset && t.dataset.gid !== undefined) {
     const g = groups.find(x => x.id === t.dataset.gid), v = t.value.trim(); if (!g) return;
@@ -1457,6 +1554,7 @@ document.addEventListener('change', async e => {
     settings.tracks[i] = v; await save('settings'); return;
   }
 });
+document.addEventListener('input', e => { const p = e.target.dataset && e.target.dataset.rpen; if (p) state.rf.res[p].pen = e.target.value; });
 document.addEventListener('toggle', e => { const id = e.target.id;
   if (id === 'tracks-box') state.tracksOpen = e.target.open;
   // Auf-/Zugeklappt im Rennformular merken
