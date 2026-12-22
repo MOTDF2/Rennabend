@@ -71,6 +71,7 @@ table.st{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .sheet{position:fixed;left:0;right:0;top:0;bottom:0;z-index:50;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;background:var(--bg);padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .sheet.top{z-index:60}
 .sheet.top2{z-index:70}
+.sheet.top3{z-index:80}
 .sheet-head{position:-webkit-sticky;position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px;padding:calc(10px + env(safe-area-inset-top)) 8px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
 .sheet-head h3{flex:1;margin:0;font-size:17px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hbtn{min-width:76px;padding:8px;border:0;background:none;color:var(--accent);font-size:16px;font-weight:600}
@@ -85,8 +86,16 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 5
 .pick.on{border-color:var(--accent)}
 .pick.on .box{background:var(--accent);border-color:var(--accent)}
 .rrow{margin-bottom:10px;padding:12px;border-radius:12px;background:var(--surface)}
-.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.rgrid .inp{padding:10px}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.two .rrow{margin:0;padding:10px}
+.two .row{gap:6px}
+.two .row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.two .dnfbtn{flex:none;padding:6px 9px;font-size:12px}
+.two .inp{padding:10px 8px}
+.two select.inp{padding-right:20px;background-position:calc(100% - 12px) 52%,calc(100% - 7px) 52%}
+.two .sinfo{min-height:18px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chipwrap{display:flex;flex-wrap:wrap;gap:8px}
 .rgrid small{display:block;margin-bottom:4px;font-size:12px;color:var(--muted)}
 .qchips{display:flex;flex-wrap:wrap;gap:8px}
 .qchip{display:inline-flex;align-items:center;gap:2px;padding:9px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface2);font-size:15px}
@@ -139,7 +148,7 @@ details.fold > .card{margin-top:4px}
 .sw.on{border-color:#fff}
 .li{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
 .li:first-child{border-top:0;padding-top:2px}
-.li .act{padding:6px 12px;border:0;border-radius:8px;background:var(--surface2);font-size:14px}
+.li .act,.card .act{flex:none;white-space:nowrap;padding:6px 12px;border:0;border-radius:8px;background:var(--surface2);font-size:14px}
 .h2h td,.h2h th{text-align:center}
 .h2h td.n{text-align:left}
 .h2h .w{color:var(--ok);font-weight:700}.h2h .l{color:#ff8a80}
@@ -231,14 +240,14 @@ details.fold > .card{margin-top:4px}
         <button class="linkbtn" data-act="quick-reset">Plätze zurücksetzen</button></div></details></div>
     <div id="race-s1b">
       <h2>Startplätze</h2>
-      <p class="muted small" style="margin:0 2px 10px">Optional, für Pole und gutgemachte Plätze. Bei einem Ausfall im Qualifying kannst du den Startplatz trotzdem wählen.</p>
-      <div id="race-qrows"></div>
+      <p class="muted small" style="margin:0 2px 10px">Optional, für Pole und gutgemachte Plätze. DNF = Ausfall im Qualifying, der Startplatz bleibt wählbar.</p>
+      <div id="race-qrows" class="two"></div>
     </div>
     <div id="race-s2"><h2>Titel</h2><div class="card" id="race-awards"></div></div>
     <div id="race-s3">
       <h2>Ziel und Strafe</h2>
-      <p class="muted small" style="margin:0 2px 10px">Ziel = Endergebnis nach Strafen.</p>
-      <div id="race-rows"></div>
+      <p class="muted small" style="margin:0 2px 10px">Ziel = Endergebnis nach Strafen. DNF = Ausfall im Rennen.</p>
+      <div id="race-rows" class="two"></div>
     </div>
     <div class="navrow" id="race-nav"></div>
     <div style="margin-top:14px"><button class="btn danger" id="race-del" data-act="del-race">Rennen löschen</button></div>
@@ -246,7 +255,7 @@ details.fold > .card{margin-top:4px}
 </div>
 
 <!-- Fahrer -->
-<div class="sheet top" id="sheet-player" hidden>
+<div class="sheet top3" id="sheet-player" hidden>
   <div class="sheet-head">
     <button class="hbtn l" data-act="close" data-sheet="sheet-player">Abbrechen</button>
     <h3 id="pl-title">Fahrer</h3>
@@ -257,12 +266,24 @@ details.fold > .card{margin-top:4px}
     <input class="inp" type="text" id="pl-name" placeholder="Name oder Spitzname" autocomplete="off">
     <label class="f">Farbe</label>
     <div class="swatches" id="pl-colors"></div>
+    <label class="f">Gruppen (mehrere möglich)</label>
+    <div class="chipwrap" id="pl-groups"></div>
     <div style="margin-top:24px">
       <button class="btn sec" id="pl-archive" data-act="archive-player">Ausblenden</button>
       <button class="btn danger" id="pl-del" data-act="del-player">Fahrer löschen</button>
     </div>
     <p class="muted small" id="pl-hint"></p>
   </div>
+</div>
+
+<!-- Fahrer einer Gruppe -->
+<div class="sheet top2" id="sheet-gp" hidden>
+  <div class="sheet-head">
+    <button class="hbtn l" data-act="close" data-sheet="sheet-gp">Fertig</button>
+    <h3 id="gp-title">Gruppe</h3>
+    <span class="hbtn"></span>
+  </div>
+  <div class="sheet-body" id="gp-body"></div>
 </div>
 
 <!-- Gruppen -->
@@ -355,15 +376,22 @@ const num = n => Number(n).toLocaleString('de-CH');
 function pById(id){ return players.find(p => p.id === id) || {id, name:'?', color:'#888'}; }
 function pName(id){ const p = pById(id); return `<span class="dot" style="background:${esc(p.color)}"></span>${esc(p.name)}`; }
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
-/* Gruppen: Fahrer, Abende und Meisterschaften gehören zu genau einer Gruppe (groupId); aktiv = settings.groupId */
+/* Gruppen: Abende und Meisterschaften gehören zu genau einer Gruppe (groupId). Fahrer sind global und
+   seit v10 beliebig vielen Gruppen zugeordnet (groupIds). Aktive Gruppe = settings.groupId */
 const inG = x => x.groupId === settings.groupId;
-const GP = () => players.filter(inG), GE = () => evenings.filter(inG), GC = () => champs.filter(inG);
+const pIn = (p, gid) => p.groupIds.includes(gid);
+const GP = () => players.filter(p => pIn(p, settings.groupId)), GE = () => evenings.filter(inG), GC = () => champs.filter(inG);
 function groupName(){ const g = groups.find(x => x.id === settings.groupId); return g ? g.name : ''; }
 function ensureGroups(){ let ch = false;
-  if (!groups.length && (players.length || evenings.length || champs.length)) { groups.push({id:'g_' + uid(), name:'Meine Runde'}); ch = true; }
+  if (!groups.length && (players.some(p => !Array.isArray(p.groupIds)) || evenings.length || champs.length)) { groups.push({id:'g_' + uid(), name:'Meine Runde'}); ch = true; }
   if (groups.length && !groups.some(g => g.id === settings.groupId)) { settings.groupId = groups[0].id; ch = true; }
   const ok = new Set(groups.map(g => g.id));
-  [players, evenings, champs].forEach(list => list.forEach(x => { if (!ok.has(x.groupId)) { x.groupId = settings.groupId; ch = true; } }));
+  // bis v9 gehörte ein Fahrer zu genau einer Gruppe (groupId)
+  players.forEach(p => { const old = JSON.stringify(p.groupIds);
+    if (!Array.isArray(p.groupIds)) p.groupIds = [ok.has(p.groupId) ? p.groupId : settings.groupId];
+    p.groupIds = [...new Set(p.groupIds)].filter(g => ok.has(g)); delete p.groupId;
+    if (JSON.stringify(p.groupIds) !== old) ch = true; });
+  [evenings, champs].forEach(list => list.forEach(x => { if (!ok.has(x.groupId)) { x.groupId = settings.groupId; ch = true; } }));
   return ch; }
 function normEv(ev){ const e = Object.assign({id:uid(), date:todayISO(), title:'', pids:[], tracks:[], races:[], dotd:null, champId:null, groupId:null}, ev);
   delete e.fun;   // Spasswertung seit v8 entfernt
@@ -756,13 +784,19 @@ function backupBanner(){
 function renderAbende(){
   const el = $('tab-abende');
   if (!groups.length) {
-    el.innerHTML = `<div class="empty"><b>Willkommen in der Boxengasse</b>Lege zuerst eure Gruppe an, z. B. «Büro» oder «Jungs». Jede Gruppe hat eigene Fahrer, Abende und Statistiken. Weitere Gruppen kannst du später oben rechts hinzufügen.</div>
+    el.innerHTML = `<div class="empty"><b>Willkommen in der Boxengasse</b>Lege zuerst eure Gruppe an, z. B. «Büro» oder «Jungs». Jede Gruppe hat eigene Abende und Statistiken, Fahrer können in mehreren Gruppen sein. Weitere Gruppen kannst du später oben rechts hinzufügen.</div>
       <input class="inp" type="text" id="first-group" placeholder="Name der Gruppe" autocomplete="off">
       <div style="margin-top:10px"><button class="btn" data-act="first-group">Gruppe anlegen</button></div>`;
     $('fab').hidden = true; return;
   }
   const active = GP().filter(p => !p.archived);
   if (!active.length) {
+    if (players.some(p => !p.archived)) {
+      el.innerHTML = `<div class="empty" style="padding-bottom:18px"><b>Wer gehört zu «${esc(groupName())}»?</b>Tippe die Fahrer an, die in dieser Gruppe mitfahren.</div>
+        <button class="btn" data-act="grp-players" data-id="${settings.groupId}">Fahrer zuordnen</button>
+        <button class="btn sec" data-act="new-player">＋ Neuer Fahrer</button>`;
+      $('fab').hidden = true; return;
+    }
     el.innerHTML = `<div class="empty"><b>Fahrer anlegen</b>Lege jetzt die Fahrer der Gruppe «${esc(groupName())}» an, die bei euren Rennabenden mitfahren.</div>
       <button class="btn" data-act="new-player">＋ Fahrer hinzufügen</button>`;
     $('fab').hidden = true; return;
@@ -794,7 +828,7 @@ function seasonChips(){
 function posBadge(pos, dnf){ if (dnf) return '<span class="pos dnf">DNF</span>'; return `<span class="pos ${pos <= 3 ? 'p' + pos : ''}">${pos}</span>`; }
 
 /* ---------- Render: Statistik ---------- */
-const f1 = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+const f1 = v => (Math.round(v * 10) / 10).toFixed(1);
 const avgS = (sum, n) => n ? f1(sum / n) : '–';
 const MEDAL_E = ['🥇', '🥈', '🥉'];
 const namesOf = pids => pids.map(p => pById(p).name).join(' & ');
@@ -1078,12 +1112,15 @@ function openProfile(pid){ state.profId = pid; state.view = 'fahrer'; renderStat
 function renderMehr(){
   const el = $('tab-mehr');
   const pl = p => `<div class="li"><span class="dot" style="background:${esc(p.color)};width:14px;height:14px"></span>
-    <b class="grow">${esc(p.name)}</b>
+    <div class="grow"><b>${esc(p.name)}</b><div class="muted small">${esc(groups.filter(g => pIn(p, g.id)).map(g => g.name).join(' · ')) || 'keiner Gruppe zugeordnet'}</div></div>
     <button class="act" data-act="edit-player" data-id="${p.id}">Bearbeiten</button></div>`;
-  const gp = GP(), act = gp.filter(p => !p.archived), arch = gp.filter(p => p.archived);
+  const act = players.filter(p => !p.archived), arch = players.filter(p => p.archived), mine = GP().filter(p => !p.archived);
+  const dup = dupNames();
   const bdate = lastBackup ? fmtDate(lastBackup.slice(0,10)) : 'noch nie';
-  el.innerHTML = `${groups.length ? `<h2>Gruppe</h2><div class="card"><div class="row"><div class="grow"><b>${esc(groupName())}</b><div class="muted small">${groups.length} ${groups.length === 1 ? 'Gruppe' : 'Gruppen'} · Fahrer, Abende und Meisterschaften gelten nur für die aktive Gruppe</div></div><button class="act" data-act="groups">Wechseln</button></div></div>` : ''}
-    <h2>Fahrer</h2><div class="card">${act.length ? act.map(pl).join('') : '<p class="muted small">Noch keine Fahrer.</p>'}
+  el.innerHTML = `${groups.length ? `<h2>Gruppe</h2><div class="card"><div class="row"><div class="grow"><b>${esc(groupName())}</b><div class="muted small">${groups.length} ${groups.length === 1 ? 'Gruppe' : 'Gruppen'} · Abende, Meisterschaften und Statistik gelten nur für die aktive Gruppe</div></div><button class="act" data-act="groups">Wechseln</button></div>
+      <div class="fact" style="margin-top:12px;align-items:center;padding-bottom:0"><span class="small">${mine.length ? mine.map(p => esc(p.name)).join(', ') : 'Noch keine Fahrer zugeordnet'}</span><button class="act" data-act="grp-players" data-id="${settings.groupId}">Fahrer zuordnen</button></div></div>` : ''}
+    ${dup.map(d => `<div class="banner"><div class="grow">«${esc(d[0].name)}» ist ${d.length}× erfasst (${esc(d.map(p => groups.filter(g => pIn(p, g.id)).map(g => g.name).join(', ') || 'ohne Gruppe').join(' / '))}). Dieselbe Person?</div><button data-act="merge" data-id="${d[0].id}">Zusammenführen</button></div>`).join('')}
+    <h2>Alle Fahrer</h2><div class="card">${act.length ? act.map(pl).join('') : '<p class="muted small">Noch keine Fahrer.</p>'}
       <div style="margin-top:10px"><button class="btn sec" data-act="new-player">＋ Fahrer hinzufügen</button></div></div>
     ${arch.length ? `<h2>Ausgeblendete Fahrer</h2><div class="card">${arch.map(pl).join('')}</div>` : ''}
     <h2>Meisterschaften</h2><div class="card">${GC().map(c => { const n = evenings.filter(e => e.champId === c.id).length;
@@ -1109,16 +1146,41 @@ function renderMehr(){
 }
 function renderAll(){ renderAbende(); renderStats(); renderMehr(); if (state.evId && !$('sheet-ev').hidden) renderEvening();
   if (!$('sheet-groups').hidden) renderGroups();
+  if (!$('sheet-gp').hidden) renderGroupPlayers();
   const gb = $('grp-btn'); gb.hidden = !groups.length; gb.textContent = groupName() + ' ▾'; measureBars(); }
 
 /* ---------- Gruppen ---------- */
 function renderGroups(){
-  const cnt = g => ({p:players.filter(x => x.groupId === g.id).length, e:evenings.filter(x => x.groupId === g.id).length});
-  $('groups-body').innerHTML = `<p class="muted small" style="margin:0 2px 12px">Jede Gruppe hat eigene Fahrer, Abende, Meisterschaften und Statistiken. Punktesystem und Strecken gelten für alle Gruppen.</p>
+  const cnt = g => ({p:players.filter(x => pIn(x, g.id) && !x.archived).length, e:evenings.filter(x => x.groupId === g.id).length});
+  $('groups-body').innerHTML = `<p class="muted small" style="margin:0 2px 12px">Jede Gruppe hat eigene Abende, Meisterschaften und Statistiken. Fahrer, Punktesystem und Strecken gelten für alle Gruppen; welche Fahrer dazugehören, legst du pro Gruppe fest.</p>
     ${groups.map(g => { const n = cnt(g); return `<button class="pick ${g.id === settings.groupId ? 'on' : ''}" data-act="grp-pick" data-id="${g.id}"><span class="box"></span><span class="grow">${esc(g.name)}</span><span class="muted small">${n.p} Fahrer · ${n.e} ${n.e === 1 ? 'Abend' : 'Abende'}</span></button>`; }).join('')}
-    <h2>Gruppen bearbeiten</h2><div class="card">${groups.map(g => `<div class="li"><input class="inp grow" type="text" value="${esc(g.name)}" data-gid="${g.id}" autocomplete="off"><button class="act" data-act="grp-del" data-id="${g.id}" aria-label="${esc(g.name)} löschen">✕</button></div>`).join('')}
+    <h2>Gruppen bearbeiten</h2><div class="card">${groups.map(g => `<div class="li"><input class="inp grow" type="text" value="${esc(g.name)}" data-gid="${g.id}" autocomplete="off"><button class="act" data-act="grp-players" data-id="${g.id}">Fahrer</button><button class="act" data-act="grp-del" data-id="${g.id}" aria-label="${esc(g.name)} löschen">✕</button></div>`).join('')}
       <div class="row" style="margin-top:10px"><input class="inp grow" type="text" id="new-group" placeholder="Neue Gruppe, z. B. Büro" autocomplete="off"><button class="act addbtn" data-act="grp-add">＋</button></div>
-      <p class="muted small" style="margin:10px 0 0">Löschen geht nur bei leeren Gruppen (ohne Fahrer und Abende).</p></div>`;
+      <p class="muted small" style="margin:10px 0 0">Löschen geht nur bei Gruppen ohne Abende. Die Fahrer bleiben erhalten.</p></div>`;
+}
+/* Fahrer einer Gruppe zuordnen (Sheet, jeder Tipp speichert sofort) */
+function renderGroupPlayers(){
+  const g = groups.find(x => x.id === state.gpId); if (!g) return;
+  $('gp-title').textContent = g.name;
+  const list = players.filter(p => !p.archived);
+  $('gp-body').innerHTML = `<p class="muted small" style="margin:0 2px 12px">Wer gehört zu «${esc(g.name)}»? Ein Fahrer kann in mehreren Gruppen sein. Abwählen löscht nichts, gefahrene Rennen bleiben in der Statistik.</p>
+    ${list.map(p => { const o = groups.filter(x => x.id !== g.id && pIn(p, x.id)).map(x => x.name); return `<button class="pick ${pIn(p, g.id) ? 'on' : ''}" data-act="gp-toggle" data-id="${p.id}"><span class="box"></span><span class="grow">${pName(p.id)}</span>${o.length ? `<span class="muted small">auch: ${esc(o.join(', '))}</span>` : ''}</button>`; }).join('') || '<p class="muted small">Noch keine Fahrer erfasst.</p>'}
+    <div style="margin-top:12px"><button class="btn sec" data-act="new-player" data-gid="${g.id}">＋ Neuer Fahrer</button></div>`;
+}
+/* Gleicher Name mehrfach (entstand bis v9, als Fahrer pro Gruppe erfasst wurden) → [[p, p], …] */
+function dupNames(){ const m = {}; players.forEach(p => { const k = p.name.trim().toLowerCase(); (m[k] = m[k] || []).push(p); }); return Object.values(m).filter(l => l.length > 1); }
+async function mergePlayers(id){
+  const d = dupNames().find(l => l[0].id === id); if (!d) return;
+  const keep = d[0], ids = d.map(p => p.id);
+  const clash = evenings.find(ev => evPids(ev).filter(x => ids.includes(x)).length > 1);
+  if (clash) { alert(`Zusammenführen geht nicht: Am ${fmtDate(clash.date)} sind beide «${keep.name}» gleichzeitig dabei. Es sind also verschiedene Personen. Gib einem davon einen anderen Namen.`); return; }
+  if (!confirm(`Alle «${keep.name}» zu einem Fahrer zusammenführen? Alle Resultate bleiben erhalten. Das lässt sich nicht rückgängig machen.`)) return;
+  const f = x => ids.includes(x) ? keep.id : x;
+  evenings.forEach(ev => { ev.pids = ev.pids.map(f); ev.dotd = f(ev.dotd);
+    ev.races.forEach(r => { r.results.forEach(x => x.pid = f(x.pid)); Object.keys(r.awards).forEach(k => r.awards[k] = f(r.awards[k])); }); });
+  keep.groupIds = [...new Set(d.flatMap(p => p.groupIds))]; keep.archived = d.every(p => p.archived);
+  players = players.filter(p => p === keep || !ids.includes(p.id));
+  await save('players', 'evenings'); renderAll(); toast(`«${keep.name}» zusammengeführt`);
 }
 async function switchGroup(id){
   settings.groupId = id; state.season = 'all'; state.evId = null;
@@ -1206,7 +1268,7 @@ function fillChampSelect(sel){
 function renderEvfPlayers(){
   const ev = state.evfId ? evenings.find(e => e.id === state.evfId) : null;
   const locked = new Set(); if (ev) ev.races.forEach(r => r.results.forEach(x => { if (ran(x)) locked.add(x.pid); }));
-  const list = players.filter(p => (inG(p) && !p.archived) || state.evfPids.includes(p.id) || locked.has(p.id));
+  const list = players.filter(p => (pIn(p, settings.groupId) && !p.archived) || state.evfPids.includes(p.id) || locked.has(p.id));
   $('evf-players').innerHTML = list.map(p => `<button class="pick ${state.evfPids.includes(p.id) ? 'on' : ''}" data-act="evf-toggle" data-id="${p.id}"><span class="box"></span>${pName(p.id)}${locked.has(p.id) ? `<span class="muted small" style="margin-left:auto">${state.evfPids.includes(p.id) ? 'hat Resultate' : 'nicht mehr dabei · Resultate bleiben'}</span>` : ''}</button>`).join('')
     || '<p class="muted small">Keine Fahrer vorhanden.</p>';
 }
@@ -1255,7 +1317,7 @@ function openRace(id){
     (evT.length ? `<optgroup label="Strecken des Abends">${evT.map(opt).join('')}</optgroup><optgroup label="Weitere Strecken">${rest.map(opt).join('')}</optgroup>` : rest.map(opt).join(''));
   const pids = race ? race.results.map(r => r.pid) : ev.pids.slice();
   const res = {}; pids.forEach(pid => { const r = race && race.results.find(x => x.pid === pid);
-    res[pid] = r ? {start:r.start || null, qdnf:!!r.qdnf, pos:r.pos || null, dnf:!!r.dnf, pen:r.pen ? String(r.pen).replace('.', ',') : ''} : blankRes(); });
+    res[pid] = r ? {start:r.start || null, qdnf:!!r.qdnf, pos:r.pos || null, dnf:!!r.dnf, pen:r.pen ? String(r.pen) : ''} : blankRes(); });
   const aw = race ? Object.assign({}, race.awards) : {};
   // Offenes Rennen dort fortsetzen, wo es weitergeht
   state.rf = {pids, init:pids.slice(), res, aw, step: race && race.open ? (Object.keys(aw).length ? 3 : 2) : 1};
@@ -1274,7 +1336,7 @@ function renderRace(){
   [1, 2, 3].forEach(n => $('race-s' + n).hidden = n !== f.step); $('race-s1b').hidden = f.step !== 1;
   $('race-quickbox').hidden = f.step === 2;
   $('race-quicktitle').textContent = f.step === 1 ? 'Schnelleingabe Startplätze' : 'Schnelleingabe Zieleinlauf';
-  const list = players.filter(p => (inG(p) && !p.archived) || f.pids.includes(p.id) || ev.pids.includes(p.id));
+  const list = players.filter(p => (pIn(p, settings.groupId) && !p.archived) || f.pids.includes(p.id) || ev.pids.includes(p.id));
   $('race-who').innerHTML = list.map(p => `<button class="qchip ${f.pids.includes(p.id) ? 'on' : ''}" data-act="race-who" data-pid="${p.id}">${pName(p.id)}</button>`).join('');
   $('race-whohint').textContent = isNewestRace() ? 'Kommt jemand später dazu oder geht früher: hier antippen. Gilt ab diesem Rennen, frühere Rennen bleiben unverändert.' : 'Gilt nur für dieses Rennen.';
   $('race-awards').innerHTML = AWARDS.map(a => `<div class="awrow"><span>${a.emoji} ${esc(a.name)}</span><select class="inp" data-raw="${a.id}" aria-label="${esc(a.name)}">
@@ -1294,11 +1356,12 @@ function placeSelect(kind, pid){
 function renderRaceRows(){
   const f = state.rf, q = f.step === 1;
   $('race-qrows').innerHTML = f.pids.map(pid => { const r = f.res[pid];
-    return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}</b><button class="dnfbtn ${r.qdnf ? 'on' : ''}" data-act="qdnf" data-pid="${pid}">Ausfall (DNF)</button></div>
-      <div style="margin-top:10px">${placeSelect('start', pid)}</div></div>`; }).join('');
+    return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}</b><button class="dnfbtn ${r.qdnf ? 'on' : ''}" data-act="qdnf" data-pid="${pid}" aria-label="Ausfall im Qualifying">DNF</button></div>
+      <div style="margin-top:8px">${placeSelect('start', pid)}</div></div>`; }).join('');
   $('race-rows').innerHTML = f.pids.map(pid => { const r = f.res[pid];
-    return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}${r.start || r.qdnf ? ` <span class="muted small" style="font-weight:400">Start ${r.start ? 'P' + r.start : '–'}${r.qdnf ? ' · Quali-DNF' : ''}</span>` : ''}</b><button class="dnfbtn ${r.dnf ? 'on' : ''}" data-act="dnf" data-pid="${pid}">Ausfall (DNF)</button></div>
-      <div class="rgrid"><div><small>Ziel</small>${placeSelect('pos', pid)}</div>
+    return `<div class="rrow"><div class="row"><b class="grow">${pName(pid)}</b><button class="dnfbtn ${r.dnf ? 'on' : ''}" data-act="dnf" data-pid="${pid}" aria-label="Ausfall im Rennen">DNF</button></div>
+      <div class="sinfo">${[r.start ? 'Start P' + r.start : '', r.qdnf ? 'Quali-DNF' : ''].filter(Boolean).join(' · ')}</div>
+      <div class="rgrid" style="margin-top:4px"><div><small>Ziel</small>${placeSelect('pos', pid)}</div>
       <div><small>Strafe (s)</small><input class="inp" type="text" inputmode="decimal" data-rpen="${pid}" placeholder="0" value="${esc(r.pen)}" autocomplete="off"></div></div></div>`; }).join('');
   $('race-quick').innerHTML = f.pids.map(pid => { const r = f.res[pid];
     const v = q ? [r.start ? 'P' + r.start : '', r.qdnf ? 'DNF' : ''].filter(Boolean).join(' ') : r.dnf ? 'DNF' : r.pos ? 'P' + r.pos : '';
@@ -1359,11 +1422,11 @@ async function closeRace(){
 async function saveRace(){
   const results = raceResults(); if (!results) return;
   if (!results.some(ran)) {
-    if (!isDraft()) { alert('Bitte mindestens für einen Fahrer einen Zielplatz oder «Ausfall» erfassen.'); return; }
+    if (!isDraft()) { alert('Bitte mindestens für einen Fahrer einen Zielplatz oder «DNF» erfassen.'); return; }
     await persistRace(results, true); closeSheet('sheet-race'); toast('Zwischengespeichert – Ziel später ergänzen'); return;
   }
   const miss = results.filter(r => !ran(r)).map(r => pById(r.pid).name);
-  if (miss.length) { alert(`Noch kein Zielplatz: ${miss.join(', ')}.\n\nZielplatz wählen, «Ausfall» antippen oder den Fahrer im Schritt «Qualifying» bei «Wer fährt mit?» abwählen.`); await raceStep(3); return; }
+  if (miss.length) { alert(`Noch kein Zielplatz: ${miss.join(', ')}.\n\nZielplatz wählen, «DNF» antippen oder den Fahrer im Schritt «Qualifying» bei «Wer fährt mit?» abwählen.`); await raceStep(3); return; }
   await persistRace(results, false); closeSheet('sheet-race'); toast('Rennen gespeichert');
 }
 async function deleteRace(){
@@ -1375,12 +1438,14 @@ async function deleteRace(){
 
 /* ---------- Fahrer ---------- */
 function playerUsed(id){ return evenings.some(e => e.pids.includes(id) || e.races.some(r => r.results.some(x => x.pid === id)) || e.dotd === id); }
-function openPlayer(id){
+function renderPlGroups(){ $('pl-groups').innerHTML = groups.map(g => `<button class="chip ${state.plGroups.includes(g.id) ? 'on' : ''}" data-act="pl-group" data-id="${g.id}">${esc(g.name)}</button>`).join('') || '<span class="muted small">Noch keine Gruppe.</span>'; }
+function openPlayer(id, gid){
   const p = id ? players.find(x => x.id === id) : null;
   state.plId = id || null;
   $('pl-title').textContent = p ? 'Fahrer bearbeiten' : 'Neuer Fahrer';
   $('pl-name').value = p ? p.name : '';
-  const usedC = GP().map(x => x.color);
+  state.plGroups = p ? p.groupIds.slice() : [gid || settings.groupId].filter(Boolean); renderPlGroups();
+  const usedC = players.map(x => x.color);
   state.plColor = p ? p.color : (COLORS.find(c => !usedC.includes(c)) || COLORS[players.length % COLORS.length]);
   renderSwatches();
   const used = p && playerUsed(p.id);
@@ -1395,9 +1460,10 @@ function renderSwatches(){ $('pl-colors').innerHTML = COLORS.map(c => `<button c
 async function savePlayer(){
   const name = $('pl-name').value.trim();
   if (!name) { alert('Bitte einen Namen eingeben.'); return; }
-  if (GP().some(p => p.name.toLowerCase() === name.toLowerCase() && p.id !== state.plId)) { alert('Diesen Namen gibt es in dieser Gruppe schon.'); return; }
-  if (state.plId) { const p = players.find(x => x.id === state.plId); p.name = name; p.color = state.plColor; }
-  else players.push({id:uid(), name, color:state.plColor, archived:false, groupId:settings.groupId});
+  const cur = players.find(x => x.id === state.plId), same = players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.id !== state.plId);
+  if (same && !(cur && cur.name === name)) { alert(`«${same.name}» ist schon erfasst${same.archived ? ' (ausgeblendet)' : ''}. Ordne den Fahrer einfach der Gruppe zu.`); return; }
+  if (cur) { const p = cur; p.groupIds = state.plGroups.slice(); p.name = name; p.color = state.plColor; }
+  else players.push({id:uid(), name, color:state.plColor, archived:false, groupIds:state.plGroups.slice()});
   await save('players'); closeSheet('sheet-player'); renderAll(); setTab(state.tab);
 }
 async function archivePlayer(){ const p = players.find(x => x.id === state.plId); if (!p) return; p.archived = !p.archived;
@@ -1499,11 +1565,12 @@ document.addEventListener('click', async e => {
     case 'grp-add': await addGroup($('new-group').value, $('new-group')); break;
     case 'first-group': await addGroup($('first-group').value, $('first-group')); break;
     case 'grp-del': { const g = groups.find(x => x.id === id); if (!g) break;
-      if (players.some(p => p.groupId === id) || evenings.some(e => e.groupId === id)) { alert(`Die Gruppe «${g.name}» hat noch Fahrer oder Abende und kann nicht gelöscht werden.`); break; }
-      if (!confirm(`Gruppe «${g.name}» löschen?`)) break;
+      if (evenings.some(e => e.groupId === id)) { alert(`Die Gruppe «${g.name}» hat noch Abende und kann nicht gelöscht werden.`); break; }
+      if (!confirm(`Gruppe «${g.name}» löschen? Die Fahrer bleiben erhalten.`)) break;
+      players.forEach(p => { p.groupIds = p.groupIds.filter(x => x !== id); });
       groups = groups.filter(x => x.id !== id); champs = champs.filter(c => c.groupId !== id);
       if (settings.groupId === id) settings.groupId = groups[0] ? groups[0].id : null;
-      state.season = 'all'; await save('groups', 'champs', 'settings'); renderAll(); setTab(state.tab);
+      state.season = 'all'; await save('players', 'groups', 'champs', 'settings'); renderAll(); setTab(state.tab);
       if (!groups.length) closeSheet('sheet-groups'); break; }
     case 'add-champ': { const inp = $('new-champ'); const v = inp.value.trim(); if (!v) { inp.focus(); break; }
       if (GC().some(c => c.name.toLowerCase() === v.toLowerCase())) { alert('Diese Meisterschaft gibt es schon.'); break; }
@@ -1514,7 +1581,12 @@ document.addEventListener('click', async e => {
       if (state.season === 'c:' + c.id) state.season = 'all';
       await save('champs', 'evenings'); renderAll(); break; }
     case 'share-again': if (pendingShare) shareFile(pendingShare.f, pendingShare.onDone); break;
-    case 'new-player': openPlayer(null); break;
+    case 'new-player': openPlayer(null, b.dataset.gid); break;
+    case 'pl-group': { const i = state.plGroups.indexOf(id); if (i >= 0) state.plGroups.splice(i, 1); else state.plGroups.push(id); renderPlGroups(); break; }
+    case 'grp-players': state.gpId = id; renderGroupPlayers(); openSheet('sheet-gp'); break;
+    case 'gp-toggle': { const p = players.find(x => x.id === id); if (!p) break; const i = p.groupIds.indexOf(state.gpId);
+      if (i >= 0) p.groupIds.splice(i, 1); else p.groupIds.push(state.gpId); await save('players'); renderAll(); $('fab').hidden = state.tab !== 'abende' || !GP().some(x => !x.archived); break; }
+    case 'merge': mergePlayers(id); break;
     case 'edit-player': openPlayer(id); break;
     case 'color': state.plColor = b.dataset.c; renderSwatches(); break;
     case 'save-player': savePlayer(); break;

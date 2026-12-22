@@ -23,7 +23,7 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 ## Datenmodell (IndexedDB `rennabend-db`, Store `kv`) – Namen nie ändern
 | Key | Inhalt |
 |---|---|
-| `players` | `[{id, name, color, archived}]` – Fahrer mit Resultaten werden nur ausgeblendet, nie gelöscht |
+| `players` | `[{id, name, color, archived, groupIds:[groupId]}]` (groupIds seit v10, vorher ein `groupId`) – global, Fahrer mit Resultaten werden nur ausgeblendet, nie gelöscht |
 | `evenings` | `[{id, date 'YYYY-MM-DD', title, pids:[playerId], tracks:[Streckenname] (seit v2, Reihenfolge des Abends), races:[{id, track, results:[{pid, pos|null, dnf, pen Sek.}], awards:{dotd, overtakes, clean, fl, winner → pid} (seit v2)}], dotd: pid|null}]` |
 | `settings` | `{points:[…], backupDays, tracks:[…] (seit v2)}` – Defaults in `DEF_SETTINGS`, Bereinigung in `normSettings()`, neue Felder immer mit Default |
 | `champs` | `[{id:'ch_…', name, groupId}]` – benannte Meisterschaften (seit v4); Zuordnung über `ev.champId` |
@@ -31,13 +31,15 @@ Private Offline-PWA für Formel-1-Abende mit Kollegen (Online-Lobby, PS5). Ein H
 | `lastBackup` | ISO-Datum der letzten Sicherung |
 
 Seit v4 zusätzlich: `results[].start` (Startplatz 1–22 oder null), `ev.champId` (oder null).
-Seit v6 zusätzlich: `groupId` an Fahrern, Abenden und Meisterschaften; `settings.groupId`, `settings.folds {key: bool}` (auf-/zugeklappte Abschnitte, Standard offen).
+Seit v6 zusätzlich: `groupId` an Abenden und Meisterschaften (Fahrer seit v10: `groupIds`); `settings.groupId`, `settings.folds {key: bool}` (auf-/zugeklappte Abschnitte, Standard offen).
 Seit v9 zusätzlich: `races[].open` (true = zwischengespeichert, noch ohne Ziel), `results[].qdnf` (true = Ausfall im Qualifying). `ev.pids` = wer aktuell mitfährt (nicht mehr: alle, die je gefahren sind; dafür `evPids(ev)`).
 
 ## Gruppen (seit v6)
-- Getrennte Kollegenrunden: Jede Gruppe hat eigene Fahrer, Abende, Meisterschaften und Statistiken. Punktesystem und Strecken sind global.
-- Lesen immer über `GP()` / `GE()` / `GC()` (gefiltert auf die aktive Gruppe); Neues bekommt `groupId: settings.groupId`. `pById()` sucht über alle Fahrer.
-- Erststart ohne Daten: zuerst Gruppe anlegen (Willkommensseite), dann Fahrer. Wechseln/Anlegen/Umbenennen über den Knopf oben rechts oder Fahrer & Mehr → Gruppe (Sheet `sheet-groups`). Löschen nur bei leeren Gruppen.
+- Getrennte Kollegenrunden: Jede Gruppe hat eigene Abende, Meisterschaften und Statistiken. Punktesystem, Strecken und (seit v10) Fahrer sind global.
+- Fahrer einmal erfassen und beliebig vielen Gruppen zuordnen: pro Gruppe im Sheet `sheet-gp` («Fahrer zuordnen», jeder Tipp speichert) oder beim Fahrer (Chips). Abwählen löscht keine Resultate. Statistik zählt immer nur die Abende der aktiven Gruppe. Namen sind global eindeutig.
+- Doppelte aus der Zeit vor v10: `dupNames()` zeigt in Fahrer & Mehr einen Hinweis, `mergePlayers()` führt nach Rückfrage zusammen (gesperrt, wenn beide am selben Abend dabei sind). Nie automatisch.
+- Lesen immer über `GP()` / `GE()` / `GC()` (gefiltert auf die aktive Gruppe); neue Abende und Meisterschaften bekommen `groupId: settings.groupId`, neue Fahrer `groupIds`. `pById()` sucht über alle Fahrer.
+- Erststart ohne Daten: zuerst Gruppe anlegen (Willkommensseite), dann Fahrer. Wechseln/Anlegen/Umbenennen über den Knopf oben rechts oder Fahrer & Mehr → Gruppe (Sheet `sheet-groups`). Löschen nur bei Gruppen ohne Abende, die Fahrer bleiben.
 - `ensureGroups()` (Start und Import): alte Daten ohne Gruppe → Gruppe «Meine Runde». Backup enthält `groups`.
 
 ## Fachregeln
@@ -47,7 +49,7 @@ Seit v9 zusätzlich: `races[].open` (true = zwischengespeichert, noch ohne Ziel)
 - Titel pro Rennen (`AWARDS`, Reihenfolge seit v6: Rennsieger, Schnellste Runde, Fahrer des Tages, Meiste Überholmanöver, Sauberster Fahrer): je ein Fahrer oder leer, manuell gewählt, geben **keine** Punkte. `AWARDS`-ids nie umbenennen.
 - Sieg = Titel «Rennsieger», sonst Platz 1 (`raceWinner()`). Podest = echte Platz 1–3.
 - Fahrer des Abends = automatisch, wer am Abend die meisten Punkte hat (Tiebreak Siege, dann bester Platz; `eveningWinner()`). Seit v3 keine manuelle Wahl mehr; das alte Feld `ev.dotd` bleibt in den Daten, wird aber nicht mehr verwendet. In Rangliste-Bild/PDF = Spalte FdA.
-- Rennformular (seit v9, Zustand in `state.rf`) in drei Schritten: 1 Qualifying (Strecke, «Wer fährt mit?», Startplätze, Quali-DNF), 2 Titel, 3 Ziel & Strafe. Schritte frei antippbar. Bei neuen/offenen Rennen speichert jeder Schrittwechsel und «Schliessen» das Rennen als `open`; «Sichern» ohne Ziel ebenso. Beim fertigen Speichern braucht jeder Mitfahrende Ziel oder DNF. Vergebene Plätze sind gesperrt (`placeSelect()`).
+- Rennformular (seit v9, Zustand in `state.rf`) in drei Schritten: 1 Qualifying (Strecke, «Wer fährt mit?», Startplätze, Quali-DNF), 2 Titel, 3 Ziel & Strafe. Schritte frei antippbar. Fahrer-Karten zweispaltig (`.two`, seit v10). Bei neuen/offenen Rennen speichert jeder Schrittwechsel und «Schliessen» das Rennen als `open`; «Sichern» ohne Ziel ebenso. Beim fertigen Speichern braucht jeder Mitfahrende Ziel oder DNF. Vergebene Plätze sind gesperrt (`placeSelect()`).
 - Offene Rennen zählen nirgends: Auswertungen immer über `racesOf(ev)`, nie `ev.races`. Im Abend: Knopf «Rennen N fortsetzen».
 - Später dazu / früher weg (seit v9): «Wer fährt mit?» im neuesten Rennen ändert auch `ev.pids` und gilt damit für die nächsten Rennen; bei älteren Rennen nur für dieses Rennen. Im Abend-Formular abgewählte Fahrer mit Resultaten bleiben in der Abendwertung, erscheinen aber nicht in neuen Rennen.
 - Quali-DNF: Startplatz bleibt wählbar, zählt nicht als Renn-Ausfall; Anzeige im Abend, im Abend-Bericht und als «Ausfälle (+n Quali)» in der Fahrer-Kachel.
@@ -62,6 +64,7 @@ Seit v9 zusätzlich: `races[].open` (true = zwischengespeichert, noch ohne Ziel)
   - Titel: Top 3 je Titel, «Fahrer des Abends» als letzte Zeile. Strecken alphabetisch («Ohne Strecke» zuletzt) mit Top 3 Rennsiegen.
 - Teilen als Bild und PDF (seit v6) für Abend, Fahrerprofil, Statistik und Wertung: ein Berichtsmodell `{sub, meta, foot, blocks}` (`eveningModel`, `profileModel`, `statsModel` = Bestenliste, `wertungModel` = Rangliste mit allen Spalten, Punkteverlauf, Duelle) → `reportPdf()` (hell, Kopfband mit Zielflagge, Medaillen, Balken, Rennkarten mit P1–P3) oder `reportImage()` (Canvas 1080 px, dunkel; zweimal zeichnen: Höhe messen, dann echt; bei sehr langen Bildern verkleinert wegen iOS-Canvas-Grenze). Blocktypen: h, p, hero, tiles, table, kv, chart, race. `shareReport(what, fmt)` synchron im Tipp-Handler → `shareFile()`. Eigener PDF-Writer (`PdfDoc`, Helvetica/WinAnsi, Emojis fallen weg, Breiten geschätzt mit `pdfW`). Kein `window.print()`.
 - Saisonrückblick (seit v7, App-Vergleich 12.2026): im Teilen-Sheet des Tabs Statistik, teilt Bild oder PDF (`recapModel()`, `shareReport('recap', …)`) für den aktuellen Filter (Saison, Meisterschaft oder alle Abende). Inhalt: Champion (meiste Punkte), Kacheln (Abende, Rennen, Fahrer, Strecken, Ausfälle, Strafsekunden), Endstand, Highlights (Meiste Siege/Poles/Fahrer des Abends, Bester Abend, Meiste Plätze gutgemacht, Bruchpilot, Strafenkönig, Konstantester Fahrer, Meistgefahrene Strecke – alles Summen, keine Serien), Beste Strecke pro Fahrer (Ø Zielplatz), Titelsammler (Nr. 1 je Titel).
+- Kommazahlen immer mit Punkt anzeigen (`f1()`, seit v10); Eingabe akzeptiert Punkt und Komma.
 - Strafsekunden werden nur gezählt (Statistik «Strafenkönig»), verändern den Platz nicht.
 - Rennformular-Abschnitt «Schnelleingabe» ist auf-/zuklappbar (`<details class="fold">`); Zustand in `settings.foldQuick` (Default offen).
 - Strecken: Stammliste `settings.tracks` (Vorgabe `TRACKS`) unter Fahrer & Mehr, auf-/zuklappbar. Pro Abend `ev.tracks` in Reihenfolge (im Abend-Formular, ↑ und ✕). Beim neuen Rennen wird die erste noch nicht gefahrene Abend-Strecke vorgewählt; Auswahl = Abend-Strecken + übrige Stammliste. Umbenennen in der Stammliste ändert gefahrene Rennen nicht.
